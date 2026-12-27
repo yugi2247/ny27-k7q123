@@ -1,0 +1,137 @@
+# A little New Year surprise for Cutiee ❤️
+
+A seven-part interactive animated story, built with React, Vite and Framer Motion.
+
+## Run it on your computer
+Needs Node.js 20.19+ or 22.12+.
+
+    npm install
+    npm run dev        # open the address it prints
+    npm run build      # production build in dist/
+    npm run preview    # check that build
+
+To try it on your phone over the same Wi-Fi: `npm run dev -- --host`.
+
+## Put it on GitHub Pages
+1. Create an empty repository on github.com (no README).
+2. In this folder:
+
+       git init
+       git add .
+       git commit -m "A surprise for Cutiee"
+       git branch -M main
+       git remote add origin https://github.com/YOUR-NAME/YOUR-REPO.git
+       git push -u origin main
+
+3. In the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. Open the **Actions** tab. When "Deploy to GitHub Pages" turns green, the site is at
+   `https://YOUR-NAME.github.io/YOUR-REPO/`. If it ran before step 3 and failed, press *Re-run all jobs*.
+
+A Pages site is public to anyone with the link (and a free account needs a public repository).
+Your photographs are not part of this project. The page asks search engines not to index it.
+
+## Animation
+Both characters play **Mixamo motion-capture clips** (`src/assets/clips.json`) on their own skeletons (`src/animations/clips.js`).
+Clips used: Breathing Idle, Walking, Waving (one arm only: `Waving:L` / `Waving:R`), Reaching Out, Surprised, Victory Idle, Joyful Jump, and Praying trimmed to its first 2.4 s (`Praying@2.4`) for the kneeling proposal. Talking is included but unused.
+The models are lowered every frame so their lowest foot touches the floor (see `drop()` in `clips.js`); jump clips use the lowest point of the whole clip instead.
+To change or add one: download it from Mixamo (FBX Binary, *Without Skin*, 30 fps), put it in a folder and run
+`node tools/convert.mjs <folder> src/assets/clips.json`, then use its name in `Stage.jsx` / `Him3D.jsx` / `Her3D.jsx`.
+Eye contact and head turns are layered on top of the clips in code.
+
+## The story
+London night and packing, then a plane-window flight over the globe, landing at Hyderabad airport,
+meeting her on the rooftop, the envelope and letter, the ring box and your question, then fireworks and the finale.
+The journey is written as "how I'd get to you": it never claims you are really flying.
+**The proposal wording in `story.js` is a draft** ("No distance has ever changed how I feel about you. Will you be mine?"). Replace it with your own words.
+
+## Changing things
+| What | Where |
+|---|---|
+| **Proposal words, answer buttons, packing list** | `src/content/story.js` |
+| Letter text | `src/scenes/Letter.jsx` (`LINES`) |
+| Other captions | `src/scenes/` |
+| Faces | `src/components/characters/HerHead.jsx`, `HimHead.jsx` |
+| Her outfit and poses | `Cutiee.jsx`, `CutieeShoulder.jsx` |
+| Flight route and cities | `src/components/Globe.jsx` (`FROM`, `TO`, `CITIES`) |
+| Their 3D models | replace `src/assets/me.glb` / `her.glb` (Avaturn exports) |
+| Her skin tone and gold jewellery | `dress()` in `components/characters/Her3D.jsx` |
+| His gestures and walk | `components/characters/Him3D.jsx`, `animations/pose.js` |
+| Camera moves | `CAMERA` in `src/components/Stage.jsx` |
+| Music, ambience and sound effects | `src/animations/music.js` (`PLACES` = ambience per place, `FX` = effects) |
+| Which clip plays when | `Stage.jsx` (`herPose` and his `pose`), clip names in `Him3D.jsx` / `Her3D.jsx` |
+| Colours and layout | `src/styles/global.css` |
+
+## Structure
+    src/App.jsx           scene order and navigation
+    src/scenes/           text, envelope and letter for each part
+    src/components/       sky, garlands, rooftop, fireworks, hearts, controls, characters
+    src/animations/       music, canvas loop, gaze and transition helpers
+    src/styles/           page and character animation CSS
+    src/components/Airliner.jsx   the side-view aeroplane (landing, parked)
+    src/components/Places.jsx     London, airport and rooftop scenery
+    src/assets/me.glb     the 3D avatar (Avaturn)
+    public/assets/        favicon
+
+## Checklist
+- [x] Invitation, London night with packing, globe flight London to Hyderabad, landing at the airport
+- [x] Ring box that opens, your own words, and her answer
+- [x] Invitation with start button
+- [x] Both characters animated: her blinking, smiling, hair and earrings; his 3D head turns, breathing and gestures
+- [x] She appears looking over her shoulder (her photo's pose); tap to turn her around
+- [x] He waves, walks in with the envelope, and offers it
+- [x] Clickable envelope with heart seal, golden burst, typed letter (tap to show all)
+- [x] She holds the letter to her heart; camera moves closer
+- [x] Heart-shaped and round fireworks; tap the sky for more
+- [x] Final message, replay, back/next, floating hearts on tap
+- [x] One song (src/assets/song2.mp3, loops) with a mixer for song volume and surrounding-sound volume plus synthesised ambience (London wind and traffic, jet cabin, airport crowd and fly-past, Hyderabad crickets and distant crackers) and effects (footsteps, bell, chimes, fireworks booms, ring-box sparkle). All silent until a tap; one on/off and volume control
+- [x] Real motion-capture animation (Mixamo): walking, waving, reaching, surprised, jumping for joy. Cutiee reacts to each moment
+- [x] Gold earrings, necklace, bangles and bindi on her 3D model (her saree only in the illustrated fallback)
+- [x] Richer drawn scenery: London river and traffic trails, airport with a detailed airliner (gear, lights, engine spin, touchdown smoke), a parked plane, baggage tractor and tower beacon; flight window shade and altitude/speed readout; airliner marker on the globe; rooftop fairy lights and a kolam
+- [x] He pulls a wheeled suitcase behind him by its extended handle
+- [x] Confetti (party poppers and a paper shower) when she says yes, continuing into the celebration
+- [x] Responsive pass: floor tall enough that the buttons sit below their feet, hangars scale on wide screens, landscape and small-phone layouts
+- [x] Phone-first pass: checked at 320x568, 360x640, 375x667, 390x844, 412x915 and landscape; smaller UI on narrow phones, no pull-to-refresh bounce
+- [x] GitHub Pages workflow with relative asset paths
+
+## Known limitations
+- **Backgrounds are drawn in code, not photographs** (no photo can be downloaded here, and photos would need licensing). They have depth, lighting, fog and landmarks, but they are illustrations.
+- The sounds are synthesised, so they are impressions of wind, engines and crowds, not recordings. Drop real recordings into the project if you want exact ones.
+- **Both are 3D Avaturn models**; their bodies move with Mixamo clips, but they have no facial controls, so neither can blink or smile.
+- The kneeling proposal uses Mixamo's "Praying" clip with the ring box held in his hands; it is the nearest clip to a proposal, not a made-for-purpose one.
+- Avaturn only offers its own clothes, so her **polka-dot dress comes from Avaturn, with gold bangles, earrings, necklace and a bindi added in code**. It is *not* her maroon saree: there is no silver border or pallu, and her face is only a loose likeness.
+- The models have no facial controls, so neither can blink or smile.
+- Her illustrated version (`Cutiee.jsx`, `CutieeShoulder.jsx`) is still in the project and appears if 3D fails.
+- His illustrated version (`Him.jsx`) appears if 3D cannot load.
+- Publishing the site makes the model file downloadable. Check Avaturn's terms on credit and use.
+- The globe is a simple drawn globe, not satellite imagery. The flight time (9 hours) is only a countdown for effect.
+- Only he walks. She turns, moves her head and lifts her arms to hold the letter.
+- On iPhone, the silent switch may mute the music.
+- Tested in headless Chromium at phone, desktop and landscape sizes, not on a physical phone or Safari.
+- Phone fix (v24): SafeCanvas rebuilds a lost WebGL view; textures shrink to 512 on touch devices.
+- v25: Cutiee's 3D view starts at landing; failed 3D views retry up to 3 times; lighter graphics on phones.
+- v26: Cutiee holds the letter from below; Back before the proposal stops the cheering/jump.
+- v29: Cutiee's necklace hangs as a soft U with a pendant bead; white shoes.
+- v32: the letter now holds the full New Year letter, with pencil sketches in both margins of every paragraph (src/scenes/Letter.jsx, src/components/Doodle.jsx).
+- v33: the ring box now rests in his cupped hands while he kneels.
+- v34: the letter no longer fights manual scrolling, types faster and smoother, and the margin sketches are larger and stay beside their paragraph.
+- v35: the letter is taller (less empty space above and below it).
+- v36: the letter is wider on wide screens.
+- v37: rolling credits on the last page (text in CREDITS, src/content/story.js).
+- v38: credits end with the dedication from 'your Yugesh' and more lines from the letter.
+- v39: Watch Our Story Again works on short wide screens (the nav bar no longer blocks taps); credits cover the letter in more depth.
+- v40: removed the marigold garlands, brass lamps and kolam from the Hyderabad rooftop (a plain modern night-sky rooftop).
+- v41: removed Cutiee's bangles.
+- v42: after the yes they turn to each other and kiss (Mixamo Kiss_1 for him, Kiss for her; src/animations/kiss.js sets timing and how close they stand).
+- v43: kiss fixed: he no longer steps into her (the clip's own forward step is not used); they are placed face to face instead.
+- v44: the boy's kiss uses his step-in and lean again (they start further apart so he meets her in the middle).
+- v45: fixed the boy playing the cheer jump during the kiss scene (the cheer pose took priority over the kiss pose), so his kiss clip now plays.
+- v46: kiss refined: he is drawn in front of her so his hands on her face and back stay visible, she answers by putting her hands on his chest, her head tilts up to him.
+- v47: kiss rebuilt as a held embrace like the reference photo: his arms wrap her waist, her hands go up round his neck, faces together, held until the scene ends.
+- v48: he now stands flat-footed in the kiss (legs kept in the idle pose); she rises onto her tiptoes to reach him.
+- v49: the kiss was rebuilt on one shared timeline (eye contact, closing in, arms round neck and waist, faces meeting with opposite head tilts, held about 4 s, gentle separation, embrace kept).
+- v50: ring box rests on his flat hands (no fingers through it); her feet no longer spin or bob during the kiss; his far arm hangs out of sight so only the arm round her waist shows.
+- v51: she is drawn in front of him in the kiss: her face meets his, and her hands rest on his shoulders in front.
+- v52: both faces visible from the side and meeting, bodies side by side (no overlap), her arm over his shoulder and his arm round her waist both showing.
+- v53: back to the v50 kiss layout with only her hands adjusted (they come round onto his shoulder); new song, played at full volume, with the surrounding sounds kept low at the start.
+- v54: the song's first 17 seconds are trimmed off.
+- Cutiee/Hyderabad edition: copy of v54 with the name Chetu -> Cutiee and Chennai -> Hyderabad everywhere (text, globe, file names).
