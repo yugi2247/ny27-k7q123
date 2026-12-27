@@ -32,6 +32,11 @@ function dress(scene, bones) {
   scene.traverse((o) => {
     if (o.isMesh && tint[o.material?.name]) { o.material = o.material.clone(); o.material.color = new Color(tint[o.material.name]); if (o.material.name === 'avaturn_shoes_0_material') { o.material.map = null; o.material.roughness = 0.55; o.material.metalness = 0 } }
   })
+  // a different look: fuller, rounder face, warm chestnut hair, tortoiseshell glasses, no bindi
+  bones.Head.scale.set(1.12, 0.99, 1.06)
+  scene.traverse((o) => {
+    if (o.isMesh && /^avaturn_hair_/.test(o.material?.name ?? '')) { o.material = o.material.clone(); o.material.color.setRGB(6, 3.2, 1.7) }
+  })
   scene.updateWorldMatrix(true, true)
   const add = (bone, mesh, [x, y, z], rotate) => {
     mesh.position.set(x, y, z)
@@ -43,7 +48,12 @@ function dress(scene, bones) {
   const ear = (side) => add(bones.Head, new Mesh(new SphereGeometry(0.013, 16, 12), gold), [side * 0.074, 1.648, -0.012]) &&
     add(bones.Head, new Mesh(new CylinderGeometry(0.005, 0.013, 0.04, 10), gold), [side * 0.074, 1.615, -0.012])
   ear(1); ear(-1)
-  add(bones.Head, new Mesh(new SphereGeometry(0.005, 12, 10), bindi), [0, 1.708, 0.084])
+  const frame = new MeshStandardMaterial({ color: '#5a3118', roughness: 0.35, metalness: 0.2 })
+  for (const side of [1, -1]) {
+    add(bones.Head, new Mesh(new TorusGeometry(0.026, 0.0024, 8, 28), frame), [side * 0.033, 1.68, 0.079])
+    add(bones.Head, new Mesh(new CylinderGeometry(0.0022, 0.0022, 0.075, 6), frame), [side * 0.0705, 1.68, 0.045], [Math.PI / 2, 0, 0])
+  }
+  add(bones.Head, new Mesh(new CylinderGeometry(0.0022, 0.0022, 0.016, 6), frame), [0, 1.684, 0.079], [0, 0, Math.PI / 2])
   // a necklace that hangs in a soft U on the collarbones: high at the back, lowest at the front
   const chain = new CatmullRomCurve3(Array.from({ length: 28 }, (_, i) => {
     const a = (i / 28) * Math.PI * 2
