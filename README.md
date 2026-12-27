@@ -134,4 +134,4 @@ The journey is written as "how I'd get to you": it never claims you are really f
 - v52: both faces visible from the side and meeting, bodies side by side (no overlap), her arm over his shoulder and his arm round her waist both showing.
 - v53: back to the v50 kiss layout with only her hands adjusted (they come round onto his shoulder); new song, played at full volume, with the surrounding sounds kept low at the start.
 - v54: the song's first 17 seconds are trimmed off.
-- Cutiee/Hyderabad edition: copy of v54 with the name Chetu -> Cutiee and Chennai -> Hyderabad everywhere (text, globe, file names).
+- Cutiee/Hyderabad edition: copy of v54 with the name Cutiee -> Cutiee and Chennai -> Hyderabad everywhere (text, globe, file names).
