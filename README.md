@@ -167,7 +167,7 @@ The journey is written as "how I'd get to you": it never claims you are really f
 - `london_eye`: a photogrammetry diorama of the Eye and the South Bank (daylight texture baked in), so the wheel is part of the scan, not a separate mesh. The night look is done in a shader; the bulb ring is added on top.
 - `lti_tx4_london_taxi`: exported lying on its tail (Z up); it is stood upright in code. Wheels are separate meshes and roll with the vehicle.
 - `mini_london.glb`: a Mini Cooper with a Union Jack roof (not a generic "London car").
-- `london_uk`: a 3D map of central London (buildings and roads), not the UK, and 85 MB, so it is baked to a night-styled image (`src/assets/london-map.jpg`). Chennai is not on it, so the route continues on the globe.
+- `london_uk`: a 3D map of central London (buildings and roads), not the UK, and 85 MB, so it is baked to a night-styled image (`src/assets/london-map.jpg`). Chennai is not on it, so page 3 is a full-screen night map of London with the glowing route flying off the east edge toward Chennai (the globe and the airport window were removed from this page).
 - `airport_pack_total.glb`: one catalogue of separate pieces; the pack has no people, luggage trolleys or boarding gate pieces, so none were added.
 - Models: CC BY 4.0 (Sketchfab). Credits are in `src/content/story.js`.
 - v84: the 3D canvas now stays invisible (plain night gradient) until its models have loaded, instead of showing black; vehicle paint uses a real clear-coat and matte rubber tyres; the Eye's ragged scan edges fade into the dark.
@@ -178,3 +178,10 @@ The journey is written as "how I'd get to you": it never claims you are really f
 - Airport pack: a stylised low-poly kit with flat palette colours; it will not look photographic at any lighting setting. A realistic airport kit would be needed.
 - London map: extruded OpenStreetMap-style blocks, rendered as a night bird's-eye image (central London only).
 - v83 (photorealism pass): the Eye scan is cropped to the wheel and its frame (the scanned riverside buildings looked like rubble up close) with the city skyline behind it, cable spokes and the bulb ring added, and the whole wheel kept in frame on phones. Taxi and Mini paint now has a clear lacquer coat, tyres are matte rubber, chrome is mirror-like, and the cab windows no longer glow orange. Honest limits: the airport pack is a stylised low-poly set (flat colours), and the London Eye is a photogrammetry scan; neither can be made photoreal by lighting alone.
+
+
+## v85 notes
+- Page 1: capsule lights and a glowing rim on the London Eye, plus six small lit hot-air balloons drifting behind it.
+- Page 2: the taxi's scanned flat rim discs are replaced by built alloy wheels (spokes, lip, hub, brake disc) on the original tyres.
+- Page 3: full-screen night map with the glowing route and plane.
+- Page 4 (Chennai): the airport kit is re-lit: window glazing is lit, the tower has a sweeping beacon, vehicles have head/tail lamps and strobes, stairs/tunnel/hangar have LED strips and light pools, aircraft have nose lights and window strips. The kit's models are still the stylised low-poly originals; only their lighting changed.

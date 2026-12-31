@@ -164,11 +164,36 @@ export function Car({ lane, dir, speed, offset, color, span = 56 }) {
 import { Suspense } from 'react'
 import { AvatarLoader } from '../../animations/AvatarLoader'
 import { useLoader } from '@react-three/fiber'
-import { MeshPhysicalMaterial, Box3, BufferAttribute, BufferGeometry, Color, Matrix3, Mesh, Vector3, DoubleSide as DS } from 'three'
+import { MeshPhysicalMaterial, MeshStandardMaterial, CylinderGeometry, TorusGeometry, BoxGeometry, Box3, BufferAttribute, BufferGeometry, Color, Matrix3, Mesh, Vector3, DoubleSide as DS } from 'three'
 
 // Wheels are baked into the body meshes: find the round, thin, ground-level pieces (connected triangle groups), cluster them per wheel
 // (tyre + rim + hub + disc) and give every piece a pivot on that wheel's axle so the whole wheel rolls together.
-function splitWheels(root, length, minItems = 3) {
+// A clean alloy wheel built from primitives: dark barrel, dished face, ten spokes, polished lip, hub cap, lug nuts and a brake disc.
+// Local z is the axle; `side` says which way is outward.
+const ALLOY = new MeshStandardMaterial({ color: '#c9ccd4', metalness: 1, roughness: 0.22, envMapIntensity: 2.4 })
+const BARREL = new MeshStandardMaterial({ color: '#16181d', metalness: 0.6, roughness: 0.55 })
+const DISC = new MeshStandardMaterial({ color: '#6b6f78', metalness: 0.9, roughness: 0.4, envMapIntensity: 1.6 })
+function alloyWheel(R, face, side, axis) {
+  const g = new Group(), inner = new Group()
+  g.add(inner)
+  g.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), axis)
+  const cyl = (r0, r1, h, mat, z, open = false) => { const m = new Mesh(new CylinderGeometry(r0, r1, h, 40, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.z = z; inner.add(m); return m }
+  const z0 = side * face
+  cyl(R * 0.97, R * 0.97, face * 1.6, new MeshStandardMaterial({ color: '#16181d', metalness: 0.6, roughness: 0.55, side: DoubleSide }), 0, true)  // barrel
+  cyl(R * 0.62, R * 0.62, 0.012, DISC, -side * face * 0.35)                               // brake disc behind the spokes
+  cyl(R * 0.93, R * 0.93, 0.012, BARREL, z0 - side * face * 0.5)                          // dished face the spokes stand on
+  const lip = new Mesh(new TorusGeometry(R * 0.955, R * 0.05, 10, 48), ALLOY); lip.position.z = z0; inner.add(lip)
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2
+    const sp = new Mesh(new BoxGeometry(R * 0.72, R * 0.11, face * 0.22), ALLOY)
+    sp.position.set(Math.cos(a) * R * 0.52, Math.sin(a) * R * 0.52, z0 - side * face * 0.34); sp.rotation.z = a; inner.add(sp)
+  }
+  cyl(R * 0.2, R * 0.2, face * 0.3, ALLOY, z0 - side * face * 0.2)                        // hub cap
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const n = cyl(R * 0.035, R * 0.035, face * 0.12, DISC, z0 - side * face * 0.12); n.position.x = Math.cos(a) * R * 0.3; n.position.y = Math.sin(a) * R * 0.3 }
+  return g
+}
+
+function splitWheels(root, length, minItems = 3, clean = false) {
   root.updateMatrixWorld(true)
   const meshes = []
   root.traverse((o) => { if (o.isMesh && o.geometry.index) meshes.push(o) })
@@ -231,6 +256,7 @@ function splitWheels(root, length, minItems = 3) {
     const items = w.items.filter((p) => Math.abs(p.ax.dot(w.ax)) > 0.9)
     const axisW = w.ax.clone()
     const pivot = new Group()
+    const rimOf = clean ? items.reduce((a, b) => (b.d < a.d ? b : a)) : null
     for (const p of items) {
       const { o, c } = p
       const geo = o.geometry, idx = geo.index
@@ -259,7 +285,16 @@ function splitWheels(root, length, minItems = 3) {
       geo.setIndex(keep)
       const wm = o.material.clone(); wm.normalMap = null; wm.roughness = Math.max(wm.roughness ?? 0.5, 0.5)
       const mesh = new Mesh(g, wm)
-      pivot.add(mesh)
+      if (p !== rimOf) pivot.add(mesh)   // a scanned flat rim disc is swapped for a properly built alloy wheel below
+    }
+    if (rimOf) {
+      // outward side of the axle, and how far the rim face sits from the tyre's centre
+      const side = Math.sign(w.cw.dot(w.ax)) || 1
+      let face = 0
+      const gp = rimOf.o.geometry.attributes.position
+      const tmp = new Vector3()
+      for (const v of rimOf.c.verts) { tmp.fromBufferAttribute(gp, v).applyMatrix4(rimOf.o.matrixWorld).sub(w.cw); face = Math.max(face, tmp.dot(w.ax) * side) }
+      pivot.add(alloyWheel(rimOf.d / 2, Math.max(face, 0.05), side, w.ax))
     }
     pivot.position.copy(w.cw)
     root.parent.add(pivot)
@@ -339,7 +374,7 @@ function ModelVehicle({ url, length, kind, lane, dir, speed, offset, front = 1, 
     holder.add(clone)
     clone.traverse((o) => { if (o.isMesh) o.geometry = o.geometry.clone() }) // every vehicle gets its own geometry: the wheels are cut out of it
     const longZ = prepare(clone, length, kind)
-    const wheels = splitWheels(clone, length, kind === 'taxi' ? 2 : 3)
+    const wheels = splitWheels(clone, length, kind === 'taxi' ? 2 : 3, kind === 'taxi')
     return { node: holder, longZ, wheels }
   }, [gltf, length, kind])
   useFrame(({ clock }, dt) => {

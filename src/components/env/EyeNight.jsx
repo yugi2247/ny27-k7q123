@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, FogExp2, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3 } from 'three'
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, FogExp2, LatheGeometry, MeshStandardMaterial, Object3D, PlaneGeometry, Vector2, Vector3 } from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { AvatarLoader } from '../../animations/AvatarLoader'
 import eyeUrl from '../../assets/models/eye.glb?url'
@@ -95,10 +95,79 @@ function WheelLights() {
       <lineSegments frustumCulled={false}>
         <bufferGeometry attach="geometry" {...spokes} /><lineBasicMaterial color={new Color('#ffd9a0').multiplyScalar(0.55)} toneMapped={false} transparent opacity={0.7} />
       </lineSegments>
+      <Pods />
+      <mesh rotation={[0, Math.PI / 2, 0]} position={[0.2, 0, 0]}><torusGeometry args={[WHEEL_R, 0.012, 6, 120]} /><meshBasicMaterial color={new Color('#ffe2b0').multiplyScalar(2)} toneMapped={false} /></mesh>
+      <mesh rotation={[0, Math.PI / 2, 0]} position={[-0.2, 0, 0]}><torusGeometry args={[WHEEL_R, 0.012, 6, 120]} /><meshBasicMaterial color={new Color('#ffe2b0').multiplyScalar(2)} toneMapped={false} /></mesh>
+      <mesh rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[WHEEL_R, 0.09, 8, 120]} /><meshBasicMaterial color="#ff9d5c" transparent opacity={0.12} blending={AdditiveBlending} depthWrite={false} toneMapped={false} /></mesh>
       <mesh ref={hub} position={[0.2, 0, 0]}><sphereGeometry args={[0.05, 12, 8]} /><meshBasicMaterial color={new Color('#ffd9a0').multiplyScalar(3)} toneMapped={false} /></mesh>
     </group>
   )
 }
+
+/* the 32 passenger capsules: each a glowing pod hanging on the rim, with a soft halo, slowly changing colour */
+function Pods() {
+  const ref = useRef(), halo = useRef()
+  const N = 32
+  useEffect(() => {
+    const o = new Object3D()
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2
+      o.position.set(0, Math.cos(a) * (WHEEL_R + 0.045), Math.sin(a) * (WHEEL_R + 0.045)); o.scale.set(1, 1, 1); o.updateMatrix(); ref.current.setMatrixAt(i, o.matrix)
+      halo.current.setMatrixAt(i, o.matrix)
+    }
+    ref.current.instanceMatrix.needsUpdate = true; halo.current.instanceMatrix.needsUpdate = true
+  }, [])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime, c = new Color()
+    for (let i = 0; i < N; i++) {
+      c.setHSL((i / N + t * 0.02) % 1, 0.35 + 0.25 * Math.sin(t * 0.5 + i), 0.72)
+      ref.current.setColorAt(i, c.clone().multiplyScalar(2.6)); halo.current.setColorAt(i, c)
+    }
+    ref.current.instanceColor.needsUpdate = true; halo.current.instanceColor.needsUpdate = true
+  })
+  return (
+    <>
+      <instancedMesh ref={ref} args={[undefined, undefined, N]} frustumCulled={false}><sphereGeometry args={[0.034, 10, 8]} /><meshBasicMaterial toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={halo} args={[undefined, undefined, N]} frustumCulled={false}><sphereGeometry args={[0.09, 10, 8]} /><meshBasicMaterial transparent opacity={0.07} blending={AdditiveBlending} depthWrite={false} toneMapped={false} /></instancedMesh>
+    </>
+  )
+}
+
+/* small lit hot-air balloons drifting across the night sky behind the wheel: glowing envelopes, a burner flame in each basket */
+const BALLOONS = [
+  { x: -9.5, y: 11.5, z: -30, s: 1.0, h: 0.02, sp: 0.07 }, { x: 10, y: 14, z: -36, s: 0.85, h: 0.08, sp: 0.05 },
+  { x: -13, y: 6.2, z: -24, s: 0.8, h: 0.6, sp: 0.06 }, { x: 12.5, y: 7.4, z: -27, s: 0.9, h: 0.95, sp: 0.08 },
+  { x: -6.5, y: 16.5, z: -42, s: 0.6, h: 0.5, sp: 0.04 }, { x: 5.2, y: 3.8, z: -20, s: 0.55, h: 0.12, sp: 0.09 },
+]
+const envelope = (() => {
+  const pts = []
+  for (let i = 0; i <= 24; i++) { const t = i / 24, a = t * Math.PI; const r = Math.sin(a) * (1 - 0.18 * Math.cos(a)) * 1.0; pts.push(new Vector2(Math.max(0.001, r * (t > 0.82 ? 0.55 + (1 - t) * 2.5 : 1)), -Math.cos(a) * 1.15)) }
+  return new LatheGeometry(pts, 28)
+})()
+function Balloon({ b, i }) {
+  const g = useRef(), flame = useRef()
+  const mat = useMemo(() => ({
+    uniforms: { uA: { value: new Color().setHSL(b.h, 0.8, 0.58) }, uB: { value: new Color().setHSL((b.h + 0.5) % 1, 0.55, 0.62) } },
+    vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uA, uB; varying vec3 vP; varying vec2 vUv; void main(){ float st = step(0.5, fract(vUv.x * 8.0)); vec3 c = mix(uA, uB, st); float lit = 0.55 + 0.9 * smoothstep(1.0, -1.1, vP.y); gl_FragColor = vec4(c * lit * 1.5, 1.0); }',
+  }), [b])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + i * 7
+    g.current.position.set(b.x + Math.sin(t * b.sp) * 2.2, b.y + Math.sin(t * 0.21) * 0.35, b.z)
+    g.current.rotation.y = t * 0.1; g.current.rotation.z = Math.sin(t * 0.3) * 0.03
+    flame.current.scale.setScalar(0.8 + 0.4 * Math.abs(Math.sin(t * 7 + i)) * (0.7 + 0.3 * Math.sin(t * 2.3)))
+  })
+  return (
+    <group ref={g} scale={b.s}>
+      <mesh geometry={envelope} position={[0, 1.2, 0]}><shaderMaterial args={[mat]} toneMapped={false} /></mesh>
+      {[0, 1, 2, 3].map((k) => <mesh key={k} position={[Math.cos(k * 1.571) * 0.26, -0.1, Math.sin(k * 1.571) * 0.26]}><cylinderGeometry args={[0.008, 0.008, 0.7, 4]} /><meshBasicMaterial color="#2a2030" /></mesh>)}
+      <mesh position={[0, -0.5, 0]}><boxGeometry args={[0.36, 0.26, 0.36]} /><meshStandardMaterial color="#5a3a24" roughness={0.9} /></mesh>
+      <mesh ref={flame} position={[0, 0.0, 0]}><sphereGeometry args={[0.07, 8, 6]} /><meshBasicMaterial color={new Color('#ffb040').multiplyScalar(4)} toneMapped={false} /></mesh>
+      <mesh position={[0, 1.15, 0]} scale={2.1}><sphereGeometry args={[0.8, 14, 10]} /><meshBasicMaterial color={new Color().setHSL(b.h, 0.8, 0.5)} transparent opacity={0.045} blending={AdditiveBlending} depthWrite={false} toneMapped={false} /></mesh>
+    </group>
+  )
+}
+function Balloons() { return <>{BALLOONS.map((b, i) => <Balloon key={i} b={b} i={i} />)}</> }
 
 /* the river: a mirror under a dark film, with moving glints (the wheel lights land on it as reflections) */
 function River() {
@@ -217,6 +286,10 @@ export default function EyeNight() {
       <EyeModel />
       <River />
       <Atmosphere />
+      <Balloons />
+      <pointLight position={[0, WHEEL_Y(), -17]} intensity={55} distance={26} decay={2} color="#ffc98a" />
+      <pointLight position={[-7, 4, -19]} intensity={30} distance={22} decay={2} color="#8f7cff" />
+      <pointLight position={[7, 4, -19]} intensity={30} distance={22} decay={2} color="#ff7aa8" />
       <group position={[0, 0, -34]} scale={1.15}><City /></group>
     </group>
   )

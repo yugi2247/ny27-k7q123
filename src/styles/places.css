@@ -213,13 +213,12 @@
 .env3d canvas { width: 100% !important; height: 100% !important; display: block; }
 
 /* flight window: gate apron, map of London, then the globe, cross-fading in one window */
-.fl-layer { position: absolute; inset: 0; transition: opacity .4s linear; }
-.fl-layer:first-child { background: radial-gradient(ellipse at 50% 100%, #3a2a5c 0%, #14183f 55%, #070a1f 100%); }
-.fl-map { background: #050816; overflow: hidden; }
-.fl-mapbox { position: absolute; top: 10%; left: 50%; height: 100%; aspect-ratio: 1.6; transform: translateX(-25.5%) scale(2.4); transform-origin: 25.5% 39%; animation: mapzoom 7s cubic-bezier(.25, .6, .3, 1) forwards; }
+.fl-full { position: absolute; inset: 0; overflow: hidden; background: #050816; z-index: 0; pointer-events: none; }
+.fl-vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 45%, #02030ccc 100%), linear-gradient(#02030ccc, transparent 22%, transparent 70%, #02030ccc); }
+.flight > :not(.fl-full):not(h2) { position: relative; z-index: 1; text-shadow: 0 2px 10px #000; }
+.fl-mapbox { position: absolute; left: 0; transform-origin: 25.5% 39%; will-change: transform; }
 .fl-mapbox img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: saturate(1.15) brightness(1.15); }
 .fl-mapbox svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-@keyframes mapzoom { to { transform: translateX(-25.5%) scale(1.15); } }
 .fl-route, .fl-route-glow { fill: none; stroke-linecap: round; stroke-dasharray: 1.6 2.2; animation: routedash 1.2s linear infinite; }
 .fl-route { stroke: #fff2c8; stroke-width: .45; }
 .fl-route-glow { stroke: #ff9f4a; stroke-width: 1.5; opacity: .85; }
@@ -230,3 +229,8 @@
 .fl-lbl { position: absolute; font: 600 .78rem var(--serif, serif); color: #fff3d0; text-shadow: 0 0 8px #ff9f4a, 0 1px 3px #000; white-space: nowrap; }
 .fl-lbl.london { left: 25.5%; top: 39%; transform: translate(10px, 8px); }
 .fl-lbl.chennai { left: 76%; top: 53%; opacity: .9; }
+
+/* page 3 is the whole screen now: title at the top, readout at the bottom, the map behind */
+.flight { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; padding: 78px 16px 70px; background: #050816; }
+.flight h2 { position: absolute; top: 108px; left: 0; right: 0; text-align: center; margin: 0; }
+.flight .hud, .flight .eta, .flight .land { flex-basis: auto; text-align: center; margin: 0; }
