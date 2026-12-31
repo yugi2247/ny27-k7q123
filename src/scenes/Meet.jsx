@@ -5,7 +5,7 @@ export default function Meet({ turned }) {
   return (
     <motion.div className="caption" {...rise(0.6)}>
       <h2>{turned ? 'And there you are.' : 'Under the New Year lights...'}</h2>
-      {!turned && <p>Tap Cutiee, she's looking your way.</p>}
+      {!turned && <p>Tap Chetu, she's looking your way.</p>}
     </motion.div>
   )
 }

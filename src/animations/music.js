@@ -172,7 +172,8 @@ export function createMusic() {
     london: [wind, traffic],
     air: [jet],
     airport: [() => crowd(0.08), () => layer((o) => { const n = src(brownBuf); const f = filt('lowpass', 140); const g = ctx.createGain(); g.gain.value = 0.12; n.connect(f).connect(g).connect(o); return [n] })],
-    hyderabad: [crickets, () => crowd(0.03)],
+    eye: [wind, () => crowd(0.04)],
+    chennai: [crickets, () => crowd(0.03)],
   }
   let layers = []
   let current = ''
@@ -186,7 +187,7 @@ export function createMusic() {
     if (name === 'london') {
       pops = setInterval(() => { fx('car'); if (Math.random() < 0.3) setTimeout(() => fx('horn'), 1200 + Math.random() * 1500) }, 3200)
       setTimeout(() => fx('car'), 500)
-    } else if (name === 'hyderabad') pops = setInterval(() => { if (Math.random() < 0.6) fx('pop') }, 2600)
+    } else if (name === 'chennai') pops = setInterval(() => { if (Math.random() < 0.6) fx('pop') }, 2600)
   }
 
   return {

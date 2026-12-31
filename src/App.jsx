@@ -21,9 +21,9 @@ import Finale from './scenes/Finale'
 import { useMusic } from './animations/useMusic'
 import { fade } from './animations/variants'
 
-const SCENES = ['invite', 'london', 'flight', 'landing', 'meet', 'surprise', 'letter', 'moment', 'proposal', 'celebrate', 'finale']
-const NEXT_LABEL = { london: 'Skip', flight: 'Skip', landing: 'Next', meet: 'Next', surprise: 'Skip', letter: 'Next', moment: 'Next', proposal: 'Skip', celebrate: 'One more thing' }
-const PLACE = { london: 'london', flight: 'air', landing: 'airport' }
+const SCENES = ['invite', 'london', 'flight', 'landing', 'meet', 'surprise', 'letter', 'proposal', 'celebrate', 'finale']
+const NEXT_LABEL = { london: 'Skip', flight: 'Skip', landing: 'Next', meet: 'Next', surprise: 'Skip', letter: 'Next', proposal: 'Skip', celebrate: 'One more thing' }
+const PLACE = { invite: 'eye', london: 'london', flight: 'air', landing: 'airport' }
 
 export default function App() {
   const [index, setIndex] = useState(0)
@@ -32,7 +32,7 @@ export default function App() {
   const [happy, setHappy] = useState(false)
   const music = useMusic()
   const scene = SCENES[index]
-  const place = PLACE[scene] ?? 'hyderabad'
+  const place = PLACE[scene] ?? 'chennai'
 
   const { setPlace, fx } = music
   useEffect(() => { setPlace(place) }, [place, setPlace])
@@ -65,7 +65,7 @@ export default function App() {
         <Sky dim={place === 'airport' ? 0.35 : place === 'air' ? 0 : 1} />
         <AnimatePresence>
           <motion.div key={`scenery-${place}`} className="scenery" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.2 }}>
-            <Places place={place} />
+            <Places place={place} scene={scene} />
           </motion.div>
         </AnimatePresence>
         {(scene === 'celebrate' || scene === 'finale') && <Fireworks fx={fx} />}

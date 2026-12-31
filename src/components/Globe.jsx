@@ -3,7 +3,7 @@ import { useCanvas } from '../animations/useCanvas'
 const D = Math.PI / 180
 const xyz = (lat, lon) => [Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D), Math.cos(lat * D) * Math.cos(lon * D)]
 const LONDON = [51.5, -0.13]
-const HYDERABAD = [17.39, 78.49]
+const CHENNAI = [13.08, 80.27]
 
 // Real cities under the flight path, so the globe glows where people actually are.
 const CITIES = [[48.86, 2.35], [52.37, 4.9], [52.52, 13.4], [41.9, 12.5], [40.4, -3.7], [41, 28.97], [55.75, 37.6], [30.04, 31.24],
@@ -14,7 +14,7 @@ const CITIES = [[48.86, 2.35], [52.37, 4.9], [52.52, 13.4], [41.9, 12.5], [40.4,
 export default function Globe({ progress }) {
   const ref = useCanvas((g) => {
     const A = xyz(...LONDON)
-    const B = xyz(...HYDERABAD)
+    const B = xyz(...CHENNAI)
     const omega = Math.acos(A[0] * B[0] + A[1] * B[1] + A[2] * B[2])
     const arc = (t, lift = 0.07) => {
       const a = Math.sin((1 - t) * omega) / Math.sin(omega)
@@ -94,7 +94,7 @@ export default function Globe({ progress }) {
 
         g.font = '600 13px Cormorant Garamond, serif'
         g.textAlign = 'center'
-        for (const [name, ll, col] of [['London', LONDON, '#ffe3b0'], ['Hyderabad', HYDERABAD, '#ff9fbd']]) {
+        for (const [name, ll, col] of [['London', LONDON, '#ffe3b0'], ['Chennai', CHENNAI, '#ff9fbd']]) {
           const r = rot(xyz(...ll))
           if (r[2] < 0.05) continue
           const [x, y] = scr(r)

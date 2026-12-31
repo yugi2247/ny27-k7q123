@@ -1,6 +1,6 @@
 import { Eye } from './Face'
 
-// Cutiee's head. Used by every view of her, so her face, hair and gold never drift between scenes.
+// Chetu's head. Used by every view of her, so her face, hair and gold never drift between scenes.
 export function HerHairBack() {
   return (
     <g className="sway">

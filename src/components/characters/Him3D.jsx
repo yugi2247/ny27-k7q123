@@ -2,10 +2,12 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import { KISS_YAW, KISS_T, kissTime, smooth } from '../../animations/kiss'
 import SafeCanvas, { COARSE } from './SafeCanvas'
+import CharLight from './CharLight'
 import { shrinkTextures } from '../../animations/shrink'
 import Blob from './Blob'
-import { Box3, ExtrudeGeometry, MathUtils, Shape, Vector3 } from 'three'
+import { Box3, Color, CylinderGeometry, ExtrudeGeometry, MathUtils, Mesh, MeshStandardMaterial, Shape, SkinnedMesh, BufferGeometry, BufferAttribute, Float32BufferAttribute, CanvasTexture, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import modelUrl from '../../assets/me.glb?url'
+import bagUrl from '../../assets/models/bag.glb?url'
 import { AvatarLoader } from '../../animations/AvatarLoader'
 import { aim, collectBones, turn } from '../../animations/pose'
 import { createRig } from '../../animations/clips'
@@ -34,13 +36,33 @@ const caseShape = (() => {
   return new ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 3, curveSegments: 8 })
 })()
 
+// The real hard-shell trolley case (GLB). It rides in the same rig as the drawn case below, which stays as the fallback until the model has loaded.
+function BagModel({ onReady }) {
+  const gltf = useLoader(AvatarLoader, bagUrl)
+  const node = useMemo(() => {
+    const n = gltf.scene.clone(true)
+    n.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.isMeshStandardMaterial) m.envMapIntensity = 1.2 }) })
+    const box = new Box3().setFromObject(n), h = box.max.y - box.min.y
+    const k = 0.98 / h
+    n.scale.multiplyScalar(k)
+    const b2 = new Box3().setFromObject(n), c = b2.getCenter(new Vector3())
+    n.position.set(-c.x, -b2.min.y + 0.01, -c.z)
+    return n
+  }, [gltf])
+  useEffect(() => { onReady?.() }, [onReady])
+  return <primitive object={node} />
+}
+
 // A navy hard-shell trolley case: rounded body, ribs, gold corners, spinner wheels, telescopic handle.
 function Suitcase({ box, rod, wheels }) {
+  const [ready, setReady] = useState(false)
   const gold = { color: '#e8b23d', metalness: 0.6, roughness: 0.3 }
   const dark = { color: '#0f172a', roughness: 0.5 }
   const wheel = [[-0.17, 0.12], [0.17, 0.12], [-0.17, -0.12], [0.17, -0.12]]
   return (
     <group ref={box}>
+      <Suspense fallback={null}><BagModel onReady={() => setReady(true)} /></Suspense>
+      <group visible={!ready}>
       <group position={[0, 0.41, 0]}>
         <mesh geometry={caseShape} position={[0, 0, -0.05]}><meshStandardMaterial color="#244a78" roughness={0.38} metalness={0.15} /></mesh>
         {[-0.14, -0.07, 0, 0.07, 0.14].map((x) => [0.1, -0.1].map((z) => (
@@ -63,6 +85,7 @@ function Suitcase({ box, rod, wheels }) {
         {[-0.07, 0.07].map((x) => <mesh key={x} position={[x, 0.5, 0]}><boxGeometry args={[0.014, 1, 0.014]} /><meshStandardMaterial color="#aab2c0" metalness={0.8} roughness={0.3} /></mesh>)}
         <mesh position={[0, 1, 0]}><boxGeometry args={[0.2, 0.028, 0.035]} /><meshStandardMaterial {...dark} /></mesh>
       </group>
+      </group>
     </group>
   )
 }
@@ -83,10 +106,108 @@ function RingBox({ lid }) {
   )
 }
 
+
+// His jacket, jeans and the cream tee are painted into the avatar's texture (tools/outfit_him.py). What a
+// texture can't do is added here: white sneakers, and the jacket's long sleeves.
+// the sleeves' suede: the same brown and the same fine grain as the jacket's texture
+const suedeMap = (() => {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas'); c.width = c.height = 128
+  const g = c.getContext('2d'); const d = g.createImageData(128, 128)
+  for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 22; d.data[i] = 112 + n; d.data[i + 1] = 80 + n * 0.8; d.data[i + 2] = 56 + n * 0.6; d.data[i + 3] = 255 }
+  g.putImageData(d, 0, 0)
+  const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = SRGBColorSpace
+  return t
+})()
+const suede = new MeshStandardMaterial({ color: '#ebe6e2', map: suedeMap, roughness: 1, metalness: 0 })
+const rib = new MeshStandardMaterial({ color: '#58402e', roughness: 0.95 })
+function dress(scene, bones) {
+  scene.traverse((o) => {
+    if (o.isMesh && o.material?.name === 'avaturn_shoes_0_material') { o.material = o.material.clone(); o.material.color = new Color('#f6f6f4'); o.material.map = null; o.material.roughness = 0.55; o.material.metalness = 0 }
+  })
+  scene.updateWorldMatrix(true, true)
+  const tube = (bone, child, t0, t1, r0, r1, material) => {
+    const a = bone.getWorldPosition(new Vector3()), c = child.getWorldPosition(new Vector3())
+    const p0 = a.clone().lerp(c, t0), p1 = a.clone().lerp(c, t1)
+    const m = new Mesh(new CylinderGeometry(r1, r0, p0.distanceTo(p1), 24, 1, false), material)
+    m.position.copy(p0).add(p1).multiplyScalar(0.5)
+    m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), p1.clone().sub(p0).normalize())
+    scene.add(m); m.updateWorldMatrix(true, false); bone.attach(m)
+    return m
+  }
+  // the jacket sleeves are one piece: a copy of the arm's skin, a little larger and brown, bending with the same bones
+  const body = []
+  scene.traverse((o) => { if (o.isSkinnedMesh && o.material?.name === 'avaturn_body_material') body.push(o) })
+  for (const o of body) {
+    const g = o.geometry, sk = o.skeleton
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, nor = g.attributes.normal
+    const idx = new Map()
+    for (const side of ['Left', 'Right']) idx.set(side, [sk.bones.indexOf(bones[`${side}Arm`]), sk.bones.indexOf(bones[`${side}ForeArm`]), sk.bones.indexOf(bones[`${side}Shoulder`])].filter((n) => n >= 0))
+    const sleeve = new Uint8Array(pos.count)
+    for (let v = 0; v < pos.count; v++) {
+      for (const [, ids] of idx) {
+        let sum = 0
+        for (let k = 0; k < 4; k++) if (ids.includes(si.getComponent(v, k))) sum += sw.getComponent(v, k)
+        if (sum > 0.4) sleeve[v] = 1
+      }
+    }
+    const keep = []
+    const ix = g.index
+    for (let t = 0; t < ix.count; t += 3) {
+      const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2)
+      if (sleeve[a] && sleeve[b] && sleeve[c]) keep.push(a, b, c)
+    }
+    const big = new Float32Array(pos.count * 3)
+    // the sleeve starts hidden inside the tee's own sleeve (no thickness) and thickens smoothly down the forearm, so there is no ledge
+    for (let v = 0; v < pos.count; v++) {
+      // in the bind pose the arms point sideways, so |x| runs along the arm: no thickness at the top (hidden in the tee's sleeve), full thickness by the elbow
+      const grow = 0.014 * MathUtils.smoothstep(Math.abs(pos.array[v * 3]), 0.3, 0.42)
+      for (let k = 0; k < 3; k++) big[v * 3 + k] = pos.array[v * 3 + k] + nor.array[v * 3 + k] * grow
+    }
+    const geo = new BufferGeometry()
+    geo.setAttribute('position', new Float32BufferAttribute(big, 3))
+    geo.setAttribute('normal', nor)
+    // the sleeve samples a clean patch deep inside the texture's own brown sleeve piece (the tee sleeve's cloth), well away from its edges, so colour, grain and fuzz match
+    let jacket = suede
+    scene.traverse((q) => { if (q.isMesh && q.material?.name === 'avaturn_look_0_material') jacket = q.material })
+    const zig = (n) => Math.abs((((n % 1) + 1) % 1) * 2 - 1)
+    const uv = new Float32Array(pos.count * 2)
+    for (let v = 0; v < pos.count; v++) {
+      const x = pos.array[v * 3], y = pos.array[v * 3 + 1], z = pos.array[v * 3 + 2]
+      const ang = Math.atan2(z, y - 1.4) / Math.PI   // round the arm (it points sideways in the bind pose)
+      uv[v * 2] = 0.745 + 0.09 * zig(Math.abs(x) * 9 + ang * 4.3); uv[v * 2 + 1] = 0.908 + 0.035 * zig(ang * 5.1 + Math.abs(x) * 7.7)
+    }
+    // unshare the triangles so none stretches the texture across the strip's seam (that showed up as dark specks)
+    const n = keep.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4)
+    for (let t = 0; t < n; t += 3) {
+      const u0 = uv[keep[t] * 2], v0 = uv[keep[t] * 2 + 1]
+      let wide = false
+      for (let k = 1; k < 3; k++) if (Math.abs(uv[keep[t + k] * 2] - u0) > 0.04 || Math.abs(uv[keep[t + k] * 2 + 1] - v0) > 0.04) wide = true
+      for (let k = 0; k < 3; k++) {
+        const s0 = keep[t + k], d = t + k
+        for (let c = 0; c < 3; c++) { P[d * 3 + c] = big[s0 * 3 + c]; N[d * 3 + c] = nor.array[s0 * 3 + c] }
+        U[d * 2] = wide ? u0 : uv[s0 * 2]; U[d * 2 + 1] = wide ? v0 : uv[s0 * 2 + 1]
+        for (let c = 0; c < 4; c++) { SI[d * 4 + c] = si.getComponent(s0, c); SW[d * 4 + c] = sw.getComponent(s0, c) }
+      }
+    }
+    geo.setAttribute('position', new Float32BufferAttribute(P, 3))
+    geo.setAttribute('normal', new Float32BufferAttribute(N, 3))
+    geo.setAttribute('uv', new Float32BufferAttribute(U, 2))
+    geo.setAttribute('skinIndex', new BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new Float32BufferAttribute(SW, 4))
+    const m = new SkinnedMesh(geo, jacket)
+    m.bind(sk, o.bindMatrix)
+    m.frustumCulled = false
+    o.parent.add(m)
+  }
+  for (const side of ['Left', 'Right']) {
+    tube(bones[`${side}ForeArm`], bones[`${side}Hand`], 0.8, 0.98, 0.05, 0.048, rib)    // ribbed cuff
+  }
+}
+
 function Avatar({ pose, walking, look, tilt, envelope, suitcase, ring, ringOpen }) {
   const { scene } = useLoader(AvatarLoader, modelUrl)
   shrinkTextures(scene)
-  const bones = useMemo(() => collectBones(scene), [scene])
+  const bones = useMemo(() => { const b = collectBones(scene); dress(scene, b); return b }, [scene])
   const rig = useMemo(() => createRig(scene, bones), [scene, bones])
   const group = useRef(null)
   const letter = useRef(null)
@@ -125,6 +246,12 @@ function Avatar({ pose, walking, look, tilt, envelope, suitcase, ring, ringOpen 
     scene.updateWorldMatrix(true, true)
     s.drop = rig.drop() // tracked every frame: any lag would show as floating or sinking
     group.current.position.y = -s.drop
+    if (pose === 'kneel') {
+      // kneeling: the knee of his jeans rests on the ground (the toes tuck up behind him)
+      const kneeY = Math.min(bones.LeftLeg.getWorldPosition(hand).y, bones.RightLeg.getWorldPosition(handB).y)
+      s.sink = MathUtils.clamp(kneeY - 0.055, 0, 0.12) * smooth(0.26 - kneeY, 0, 0.1)
+    } else s.sink = 0
+    group.current.position.y -= s.sink
     s.frames = (s.frames ?? 0) + 1
     group.current.visible = s.frames > 3
     if (shades.current) shades.current.visible = group.current.visible
@@ -240,6 +367,7 @@ export default function Him3D(props) {
       <div className="model" role="img" aria-label="Me, as a 3D character">
         {/* framed so his feet and head line up with her drawing */}
         <SafeCanvas
+          shadows="percentage"
           resize={{ offsetSize: true }}
           camera={{ fov: 21.6, position: [0, 1.33, 7.45] }}
           onCreated={({ camera }) => camera.lookAt(0, 1.33, 0)}
@@ -248,6 +376,7 @@ export default function Him3D(props) {
           <hemisphereLight args={['#ffe9dc', '#38306a', 2]} />
           <directionalLight position={[1.5, 2.5, 3]} intensity={1.7} color="#ffe2bd" />
           <directionalLight position={[-3, 2, -2]} intensity={2.2} color="#ff7aa8" />
+          <CharLight />
           <Suspense fallback={null}>
             <Avatar {...props} />
           </Suspense>

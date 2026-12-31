@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useLoader, useThree } from '@react-three/fiber'
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, FogExp2, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3 } from 'three'
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
+import { AvatarLoader } from '../../animations/AvatarLoader'
+import eyeUrl from '../../assets/models/eye.glb?url'
+import { Sky, Moon, City, IBL } from './LondonRain'
+import { Stars } from './RooftopNight'
+import { COARSE } from '../characters/SafeCanvas'
+
+/* Page 1: the real London Eye (a scanned model of the Eye and the South Bank), re-lit for night.
+   The model carries one daylight-baked texture. We keep its colours but darken them to moonlight, and use the texture's own
+   bright parts (the steel of the wheel, glazed towers) as the source of warm light. The river is a mirror, so the wheel's lights
+   fall on the water. The ring of coloured bulbs is added on top of the wheel. */
+
+// where things are inside the model (model units; 1 unit is roughly 60 m)
+const WHEEL = new Vector3(-0.25, -0.49, -0.73)   // rim centre, from the scan: its highest point is the top of the rim
+const TURN = (12 * Math.PI) / 180   // turns the wheel's plane square-on to the camera (measured from the scan, see notes)
+const WATER_Y = -2.14
+const EYE_Z = -22
+export const EYE_FOCUS = { z: EYE_Z }
+const S = 4.8                      // model units to scene units
+const WHEEL_R = 0.94
+
+function nightMaterial(map) {
+  const m = new MeshStandardMaterial({ map, roughness: 0.82, metalness: 0.05, flatShading: true })
+  m.userData.uT = { value: 0 }
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = m.userData.uT
+    // the scan ends in ragged scrub and slab edges on the near bank: leave them out so the river runs clean up to the camera
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uT;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vWp.z > ' + (EYE_Z + 6.5).toFixed(1) + ') discard;')
+      .replace('#include <map_fragment>', /* glsl */ `
+        #include <map_fragment>
+        vec3 tx = diffuseColor.rgb;
+        float lum = dot(tx, vec3(0.3, 0.59, 0.11));
+        float sat = max(tx.r, max(tx.g, tx.b)) - min(tx.r, min(tx.g, tx.b));
+        diffuseColor.rgb = tx * vec3(0.34, 0.38, 0.62);
+      `)
+      .replace('#include <emissivemap_fragment>', /* glsl */ `
+        #include <emissivemap_fragment>
+        // pale, bright parts of the scan (wheel steel, glass, white stone) are the lit ones; foliage and brown ground are not
+        float lit = smoothstep(0.50, 0.86, lum) * (1.0 - smoothstep(0.18, 0.4, sat));
+        vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.62, 0.74, 1.0), 0.5 + 0.5 * sin(vViewPosition.x * 0.02 + uT * 0.15));
+        totalEmissiveRadiance += tx * warm * lit * 0.9;
+        // every surface picks up a little warm city glow from below
+        totalEmissiveRadiance += tx * vec3(0.55, 0.3, 0.22) * 0.07;
+      `)
+  }
+  return m
+}
+
+/* the ring of lights on the rim, two rims and a hub; warm white with a slow tint of colour travelling round */
+function WheelLights() {
+  const ring = useRef()
+  const hub = useRef()
+  const pts = useMemo(() => {
+    const out = []
+    for (const dx of [0.2, -0.2]) for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; out.push({ p: [dx, Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R], a }) }
+    // spokes: a bulb every so often along 16 spokes
+    for (let k = 0; k < 16; k++) for (let j = 1; j < 6; j++) { const a = (k / 16) * Math.PI * 2, r = (j / 6) * WHEEL_R; out.push({ p: [0.2, Math.cos(a) * r, Math.sin(a) * r], a, spoke: 1 }) }
+    return out
+  }, [])
+  useEffect(() => {
+    const o = new Object3D()
+    pts.forEach((b, i) => { o.position.set(...b.p); o.scale.setScalar(b.spoke ? 0.6 : 1); o.updateMatrix(); ring.current.setMatrixAt(i, o.matrix) })
+    ring.current.instanceMatrix.needsUpdate = true
+  }, [pts])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime, c = new Color(), tint = new Color()
+    pts.forEach((b, i) => {
+      // warm white base; a slow rainbow wave runs round the rim (restrained, not a disco)
+      const wave = Math.max(0, Math.sin(b.a * 3 - t * 0.7)) ** 3
+      tint.setHSL((b.a / 6.283 + t * 0.03) % 1, 0.75, 0.55)
+      c.set('#ffd9a0').lerp(tint, wave * 0.75).multiplyScalar(b.spoke ? 1.4 : 2.1)
+      ring.current.setColorAt(i, c)
+    })
+    ring.current.instanceColor.needsUpdate = true
+    hub.current.scale.setScalar(1 + Math.sin(t * 1.3) * 0.08)
+  })
+  return (
+    <group position={[WHEEL.x, WHEEL.y, WHEEL.z]} rotation={[0, -TURN - Math.PI / 2, 0]}>
+      <instancedMesh ref={ring} args={[undefined, undefined, pts.length]} frustumCulled={false}>
+        <sphereGeometry args={[0.016, 8, 6]} /><meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      <mesh ref={hub} position={[0.2, 0, 0]}><sphereGeometry args={[0.05, 12, 8]} /><meshBasicMaterial color={new Color('#ffd9a0').multiplyScalar(3)} toneMapped={false} /></mesh>
+    </group>
+  )
+}
+
+/* the river: a mirror under a dark film, with moving glints (the wheel lights land on it as reflections) */
+function River() {
+  const mirror = useMemo(() => {
+    const res = COARSE ? 512 : 1024
+    const r = new Reflector(new PlaneGeometry(260, 200), { textureWidth: res, textureHeight: res, clipBias: 0.003, color: 0x7f86b0 })
+    r.rotation.x = -Math.PI / 2
+    return r
+  }, [])
+  const film = useMemo(() => ({
+    uniforms: { uT: { value: 0 } },
+    transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */ `
+      uniform float uT; varying vec3 vW;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
+      void main(){
+        // long ripples across the river and tiny glints that twinkle
+        float r = n(vec2(vW.x * 0.9, vW.z * 3.2 + uT * 0.35)) * 0.6 + n(vec2(vW.x * 2.6 + uT * 0.2, vW.z * 8.0 - uT * 0.5)) * 0.4;
+        float glint = smoothstep(0.82, 1.0, n(vec2(vW.x * 5.0 + uT * 0.4, vW.z * 14.0)) * r + 0.12 * h(floor(vec2(vW.x * 9.0, vW.z * 30.0 + uT * 2.0))));
+        float d = length(vW.xz - vec2(0.0, -22.0));
+        vec3 col = vec3(0.02, 0.03, 0.09) + vec3(1.0, 0.7, 0.4) * glint * 0.45 * exp(-d * 0.03);
+        float a = 0.52 + r * 0.14 + glint * 0.2;
+        gl_FragColor = vec4(col, min(a, 0.85));
+      }`,
+  }), [])
+  useFrame(({ clock }) => { film.uniforms.uT.value = clock.elapsedTime })
+  return (
+    <>
+      <primitive object={mirror} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} renderOrder={2}><planeGeometry args={[260, 200]} /><shaderMaterial args={[film]} /></mesh>
+    </>
+  )
+}
+
+/* soft haze that sits behind the wheel and picks out its outline, and a few drifting motes */
+function Atmosphere() {
+  const halo = useMemo(() => ({
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vUv; void main(){ float d = length(vUv - .5) * 2.; float a = exp(-d * d * 3.0) * 0.22; gl_FragColor = vec4(mix(vec3(1.0, .6, .45), vec3(.55, .5, 1.0), d) * a, a); }',
+  }), [])
+  const motes = useMemo(() => {
+    let s = 4; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+    const N = COARSE ? 40 : 80, pos = [], ph = []
+    for (let i = 0; i < N; i++) { pos.push((r() - 0.5) * 36, r() * 14, -8 - r() * 26); ph.push(r() * 6.28) }
+    const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new Float32BufferAttribute(ph, 1))
+    return {
+      g, m: {
+        uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
+        vertexShader: 'attribute float ph; uniform float uT; varying float vA; void main(){ vec3 p = position; p.y = mod(p.y + uT * (0.18 + fract(ph) * 0.2), 14.0); p.x += sin(uT * 0.4 + ph) * 0.6; vA = (0.3 + 0.7 * abs(sin(uT * 0.8 + ph))) * smoothstep(0.0, 2.0, p.y) * (1.0 - smoothstep(10.0, 14.0, p.y)); vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (3.0 + 4.0 * fract(ph * 7.0)) * (24.0 / -mv.z); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = (1. - smoothstep(.0, 1., d)) * vA; gl_FragColor = vec4(vec3(1.0, .8, .55) * a * 1.4, a * .8); }',
+      },
+    }
+  }, [])
+  useFrame(({ clock }) => { motes.m.uniforms.uT.value = clock.elapsedTime })
+  return (
+    <>
+      <mesh position={[0, WHEEL_Y(), -26]} scale={34}><planeGeometry args={[1, 1]} /><shaderMaterial args={[halo]} toneMapped={false} /></mesh>
+      <points geometry={motes.g}><shaderMaterial args={[motes.m]} toneMapped={false} /></points>
+    </>
+  )
+}
+const WHEEL_Y = () => S * (WHEEL.y - WATER_Y)
+
+
+function EyeModel() {
+  const gltf = useLoader(AvatarLoader, eyeUrl)
+  const mat = useMemo(() => {
+    let map = null
+    gltf.scene.traverse((o) => { if (o.isMesh && !map) map = o.material.map })
+    return nightMaterial(map)
+  }, [gltf])
+  useEffect(() => {
+    gltf.scene.traverse((o) => { if (o.isMesh) { o.material = mat; o.frustumCulled = false } })
+  }, [gltf, mat])
+  useFrame(({ clock }) => { mat.userData.uT.value = clock.elapsedTime })
+  // model +x (the river side) is turned toward the camera; the waterline sits at y 0
+  return (
+    <group position={[0, 0, EYE_FOCUS.z]} rotation={[0, TURN, 0]} scale={S}>
+      <group position={[-WHEEL.x, -WATER_Y, -WHEEL.z]}>
+        <primitive object={gltf.scene} />
+        <WheelLights />
+      </group>
+    </group>
+  )
+}
+
+function Rig() {
+  const { scene } = useThree()
+  useEffect(() => { scene.fog = new FogExp2('#232a5a', 0.016); return () => { scene.fog = null } }, [scene])
+  useFrame(({ camera, clock, size }) => {
+    const t = clock.elapsedTime, aspect = size.width / size.height
+    const wy = WHEEL_Y()
+    const dist = Math.max((2 * S * WHEEL_R) / (0.828 * 0.62), (2 * S * WHEEL_R) / (0.828 * aspect * 0.86)) * 1.32 * (1.04 - 0.07 * (0.5 + 0.5 * Math.sin(t * 0.09)))   // slow push-in and out
+    const drift = Math.sin(t * 0.11)
+    camera.position.set(drift * 1.6, 1.7 + Math.sin(t * 0.17) * 0.12, EYE_FOCUS.z + dist)
+    const lift = aspect < 0.8 ? 0.17 : 0.06                           // on a phone the wheel rides high, above the title
+    const visH = 2 * dist * Math.tan(0.3927)
+    camera.lookAt(drift * -0.6, wy - lift * visH, EYE_FOCUS.z)
+  })
+  return null
+}
+
+export default function EyeNight() {
+  return (
+    <group>
+      <IBL />
+      <Sky /><Stars />
+      <Moon position={[-20, 44, -80]} scale={22} />
+      <hemisphereLight args={['#8d93e6', '#2a1d48', 1.5]} />
+      <directionalLight position={[-6, 12, 6]} intensity={1.1} color="#aab4ff" />
+      <pointLight position={[0, 3, -16]} intensity={90} distance={30} decay={2} color="#ffb072" />
+      <Rig />
+      <EyeModel />
+      <River />
+      <Atmosphere />
+      <group position={[0, 0, -34]} scale={1.15}><City /></group>
+    </group>
+  )
+}

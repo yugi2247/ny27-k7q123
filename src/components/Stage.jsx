@@ -31,7 +31,7 @@ export default function Stage({ fx, scene, turned, onTurn, ringOpen, happy }) {
   useEffect(() => { setKissStart(kiss ? performance.now() : null) }, [kiss])
   const moment = scene === 'moment'
   const withHer = TOGETHER.includes(scene)
-  // Cutiee's 3D view is only built from the landing scene on: one graphics view fewer while a phone is busy with London and the flight
+  // Chetu's 3D view is only built from the landing scene on: one graphics view fewer while a phone is busy with London and the flight
   const [herOn, setHerOn] = useState(false)
   useEffect(() => { if (withHer || scene === 'landing') setHerOn(true); if (scene === 'invite') setHerOn(false) }, [scene, withHer])
   const withHim = withHer || scene === 'london' || (scene === 'landing' && arrived)
@@ -102,7 +102,7 @@ export default function Stage({ fx, scene, turned, onTurn, ringOpen, happy }) {
                   smile={moment || sky ? 2.5 : 1}
                   tilt={sky || moment ? -4 : 0}
                 />)}
-                {scene === 'meet' && !turned && <button className="turn" onClick={onTurn} aria-label="Turn Cutiee around" />}
+                {scene === 'meet' && !turned && <button className="turn" onClick={onTurn} aria-label="Turn Chetu around" />}
               </div>
             </motion.div>
           </motion.div>

@@ -21,7 +21,7 @@ export default function London({ onFly }) {
         ))}
         {done && (
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
-            <button className="big" onClick={onFly}>Fly to Hyderabad ✈️</button>
+            <button className="big" onClick={onFly}>Fly to Chennai ✈️</button>
           </motion.div>
         )}
       </motion.div>

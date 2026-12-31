@@ -24,7 +24,7 @@ export default function Surprise({ onOpened }) {
       >
         <button className={`envelope ${open ? 'open' : ''}`} onClick={() => setOpen(true)} aria-label="Open the envelope">
           <span className="back" />
-          <span className="sheet">For Cutiee</span>
+          <span className="sheet">For Chetu</span>
           <span className="front" />
           <span className="flap" />
           <span className="seal">♥</span>
