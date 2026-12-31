@@ -32,20 +32,20 @@ function nightMaterial(map) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uT;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vWp.z > ' + (EYE_Z + 6.5).toFixed(1) + ') discard;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vWp.z > ' + (EYE_Z + 6.5).toFixed(1) + ') discard; float edgeFade = 1.0 - smoothstep(6.0, 11.5, abs(vWp.x)); float lowFade = smoothstep(-0.2, 1.4, vWp.y);')
       .replace('#include <map_fragment>', /* glsl */ `
         #include <map_fragment>
         vec3 tx = diffuseColor.rgb;
         float lum = dot(tx, vec3(0.3, 0.59, 0.11));
         float sat = max(tx.r, max(tx.g, tx.b)) - min(tx.r, min(tx.g, tx.b));
-        diffuseColor.rgb = tx * vec3(0.34, 0.38, 0.62);
+        diffuseColor.rgb = tx * vec3(0.34, 0.38, 0.62) * mix(0.25, 1.0, edgeFade) * mix(0.45, 1.0, lowFade);
       `)
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         #include <emissivemap_fragment>
         // pale, bright parts of the scan (wheel steel, glass, white stone) are the lit ones; foliage and brown ground are not
         float lit = smoothstep(0.50, 0.86, lum) * (1.0 - smoothstep(0.18, 0.4, sat));
         vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.62, 0.74, 1.0), 0.5 + 0.5 * sin(vViewPosition.x * 0.02 + uT * 0.15));
-        totalEmissiveRadiance += tx * warm * lit * 0.9;
+        totalEmissiveRadiance += tx * warm * lit * 0.9 * edgeFade;
         // every surface picks up a little warm city glow from below
         totalEmissiveRadiance += tx * vec3(0.55, 0.3, 0.22) * 0.07;
       `)

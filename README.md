@@ -170,3 +170,10 @@ The journey is written as "how I'd get to you": it never claims you are really f
 - `london_uk`: a 3D map of central London (buildings and roads), not the UK, and 85 MB, so it is baked to a night-styled image (`src/assets/london-map.jpg`). Chennai is not on it, so the route continues on the globe.
 - `airport_pack_total.glb`: one catalogue of separate pieces; the pack has no people, luggage trolleys or boarding gate pieces, so none were added.
 - Models: CC BY 4.0 (Sketchfab). Credits are in `src/content/story.js`.
+- v84: the 3D canvas now stays invisible (plain night gradient) until its models have loaded, instead of showing black; vehicle paint uses a real clear-coat and matte rubber tyres; the Eye's ragged scan edges fade into the dark.
+
+### Photorealism: what the downloaded models can and cannot do
+- London Eye: a photogrammetry scan with one baked daylight texture and no normal/roughness maps. The wheel reads well at night distance, but the surrounding scan is rough geometry; lighting cannot fix that. A clean modelled London Eye would be the real upgrade.
+- Taxi and Mini: good, detailed source models (760k and 332k vertices) but they are reduced to roughly 24k and 70k vertices so the single-file build stays near 35 MB. Full detail is possible if the file size limit is relaxed (deploy the folder build rather than a single file).
+- Airport pack: a stylised low-poly kit with flat palette colours; it will not look photographic at any lighting setting. A realistic airport kit would be needed.
+- London map: extruded OpenStreetMap-style blocks, rendered as a night bird's-eye image (central London only).

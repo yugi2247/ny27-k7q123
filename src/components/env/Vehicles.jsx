@@ -164,7 +164,7 @@ export function Car({ lane, dir, speed, offset, color, span = 56 }) {
 import { Suspense } from 'react'
 import { AvatarLoader } from '../../animations/AvatarLoader'
 import { useLoader } from '@react-three/fiber'
-import { Box3, BufferAttribute, BufferGeometry, Color, Matrix3, Mesh, Vector3, DoubleSide as DS } from 'three'
+import { MeshPhysicalMaterial, Box3, BufferAttribute, BufferGeometry, Color, Matrix3, Mesh, Vector3, DoubleSide as DS } from 'three'
 
 // Wheels are baked into the body meshes: find the round, thin, ground-level pieces (connected triangle groups), cluster them per wheel
 // (tyre + rim + hub + disc) and give every piece a pivot on that wheel's axle so the whole wheel rolls together.
@@ -276,6 +276,10 @@ function prepare(root, length, kind) {
     o.material = mats.map((m) => {
       m = m.clone()
       const n = (m.name || '').toLowerCase()
+      // car paint: real clear-coat over the colour; tyres: matte rubber (not every surface is glossy)
+      const paint = (kind === 'taxi' && n === 'carpaint') || (kind === 'mini' && n === 'kuzov_main_color') || (kind === 'bus' && /^palettematerial00[24]$/.test(n))
+      if (paint) { const q = new MeshPhysicalMaterial({ name: m.name, color: m.color, map: m.map, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, envMapIntensity: m.envMapIntensity }); q.clearcoat = 1; q.clearcoatRoughness = 0.06; m = q }
+      if (/tire|tyre|rubber/.test(n)) { m.roughness = 0.92; m.metalness = 0; m.envMapIntensity = 0.5 }
       if (m.transmission) { m.transmission = 0 }
       const lamp = (c, i) => { m.emissive = new Color(c); m.emissiveIntensity = i; m.toneMapped = false }
       const pane = (op) => { m.transparent = true; m.opacity = op; m.color = new Color('#151210'); m.roughness = 0.05; m.depthWrite = false; m.side = DS }
