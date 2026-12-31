@@ -53,53 +53,11 @@ function nightMaterial(map) {
   return m
 }
 
-/* the ring of lights on the rim, two rims and a hub; warm white with a slow tint of colour travelling round */
+/* only the 32 glowing capsules light the wheel (no rim bulbs, spoke lights or hub) */
 function WheelLights() {
-  const ring = useRef()
-  const hub = useRef()
-  const pts = useMemo(() => {
-    const out = []
-    for (const dx of [0.2, -0.2]) for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; out.push({ p: [dx, Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R], a }) }
-    // spokes: a bulb every so often along 16 spokes
-    for (let k = 0; k < 16; k++) for (let j = 1; j < 6; j++) { const a = (k / 16) * Math.PI * 2, r = (j / 6) * WHEEL_R; out.push({ p: [0.2, Math.cos(a) * r, Math.sin(a) * r], a, spoke: 1 }) }
-    return out
-  }, [])
-  const spokes = useMemo(() => {
-    const v = []
-    for (const dx of [0.2, -0.2]) for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2; v.push(0.2, 0, 0, dx, Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R) }
-    const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(v, 3)); return { attributes: g.attributes }
-  }, [])
-  useEffect(() => {
-    const o = new Object3D()
-    pts.forEach((b, i) => { o.position.set(...b.p); o.scale.setScalar(b.spoke ? 0.6 : 1); o.updateMatrix(); ring.current.setMatrixAt(i, o.matrix) })
-    ring.current.instanceMatrix.needsUpdate = true
-  }, [pts])
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime, c = new Color(), tint = new Color()
-    pts.forEach((b, i) => {
-      // warm white base; a slow rainbow wave runs round the rim (restrained, not a disco)
-      const wave = Math.max(0, Math.sin(b.a * 3 - t * 0.7)) ** 3
-      tint.setHSL((b.a / 6.283 + t * 0.03) % 1, 0.75, 0.55)
-      c.set('#ffd9a0').lerp(tint, wave * 0.75).multiplyScalar(b.spoke ? 1.4 : 2.1)
-      ring.current.setColorAt(i, c)
-    })
-    ring.current.instanceColor.needsUpdate = true
-    hub.current.scale.setScalar(1 + Math.sin(t * 1.3) * 0.08)
-  })
   return (
     <group position={[WHEEL.x, WHEEL.y, WHEEL.z]} rotation={[0, -TURN - Math.PI / 2, 0]}>
-      <instancedMesh ref={ring} args={[undefined, undefined, pts.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.016, 8, 6]} /><meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
-      {/* the cable spokes, thin and softly lit so the wheel reads as one structure */}
-      <lineSegments frustumCulled={false}>
-        <bufferGeometry attach="geometry" {...spokes} /><lineBasicMaterial color={new Color('#ffd9a0').multiplyScalar(0.55)} toneMapped={false} transparent opacity={0.7} />
-      </lineSegments>
       <Pods />
-      <mesh rotation={[0, Math.PI / 2, 0]} position={[0.2, 0, 0]}><torusGeometry args={[WHEEL_R, 0.012, 6, 120]} /><meshBasicMaterial color={new Color('#ffe2b0').multiplyScalar(2)} toneMapped={false} /></mesh>
-      <mesh rotation={[0, Math.PI / 2, 0]} position={[-0.2, 0, 0]}><torusGeometry args={[WHEEL_R, 0.012, 6, 120]} /><meshBasicMaterial color={new Color('#ffe2b0').multiplyScalar(2)} toneMapped={false} /></mesh>
-      <mesh rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[WHEEL_R, 0.09, 8, 120]} /><meshBasicMaterial color="#ff9d5c" transparent opacity={0.12} blending={AdditiveBlending} depthWrite={false} toneMapped={false} /></mesh>
-      <mesh ref={hub} position={[0.2, 0, 0]}><sphereGeometry args={[0.05, 12, 8]} /><meshBasicMaterial color={new Color('#ffd9a0').multiplyScalar(3)} toneMapped={false} /></mesh>
     </group>
   )
 }
@@ -127,8 +85,8 @@ function Pods() {
   })
   return (
     <>
-      <instancedMesh ref={ref} args={[undefined, undefined, N]} frustumCulled={false}><sphereGeometry args={[0.034, 10, 8]} /><meshBasicMaterial toneMapped={false} /></instancedMesh>
-      <instancedMesh ref={halo} args={[undefined, undefined, N]} frustumCulled={false}><sphereGeometry args={[0.09, 10, 8]} /><meshBasicMaterial transparent opacity={0.07} blending={AdditiveBlending} depthWrite={false} toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={ref} args={[undefined, undefined, N]} frustumCulled={false}><sphereGeometry args={[0.048, 12, 10]} /><meshBasicMaterial toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={halo} args={[undefined, undefined, N]} frustumCulled={false}><sphereGeometry args={[0.13, 10, 8]} /><meshBasicMaterial transparent opacity={0.1} blending={AdditiveBlending} depthWrite={false} toneMapped={false} /></instancedMesh>
     </>
   )
 }
@@ -153,12 +111,16 @@ function Balloon({ b, i }) {
   }), [b])
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + i * 7
-    g.current.position.set(b.x + Math.sin(t * b.sp) * 2.2, b.y + Math.sin(t * 0.21) * 0.35, b.z)
-    g.current.rotation.y = t * 0.1; g.current.rotation.z = Math.sin(t * 0.3) * 0.03
+    // each balloon sails across the sky and slowly climbs; it fades in at one edge and out at the other, then comes round again
+    const dir = i % 2 ? -1 : 1, u = (((t * b.sp * 0.8 + b.h) % 1) + 1) % 1
+    const edge = Math.min(1, Math.min(u, 1 - u) / 0.08)
+    g.current.position.set(dir * (-18 + u * 36) + Math.sin(t * 0.5) * 0.5, b.y - 2.5 + u * 5 + Math.sin(t * 0.9 + i) * 0.35, b.z)
+    g.current.rotation.y = t * 0.12; g.current.rotation.z = Math.sin(t * 0.6) * 0.06 + dir * -0.03
+    g.current.scale.setScalar(b.s * (0.3 + 0.7 * edge))
     flame.current.scale.setScalar(0.8 + 0.4 * Math.abs(Math.sin(t * 7 + i)) * (0.7 + 0.3 * Math.sin(t * 2.3)))
   })
   return (
-    <group ref={g} scale={b.s}>
+    <group ref={g}>
       <mesh geometry={envelope} position={[0, 1.2, 0]}><shaderMaterial args={[mat]} toneMapped={false} /></mesh>
       {[0, 1, 2, 3].map((k) => <mesh key={k} position={[Math.cos(k * 1.571) * 0.26, -0.1, Math.sin(k * 1.571) * 0.26]}><cylinderGeometry args={[0.008, 0.008, 0.7, 4]} /><meshBasicMaterial color="#2a2030" /></mesh>)}
       <mesh position={[0, -0.5, 0]}><boxGeometry args={[0.36, 0.26, 0.36]} /><meshStandardMaterial color="#5a3a24" roughness={0.9} /></mesh>
@@ -187,11 +149,13 @@ function River() {
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
       void main(){
         // long ripples across the river and tiny glints that twinkle
-        float r = n(vec2(vW.x * 0.9, vW.z * 3.2 + uT * 0.35)) * 0.6 + n(vec2(vW.x * 2.6 + uT * 0.2, vW.z * 8.0 - uT * 0.5)) * 0.4;
-        float glint = smoothstep(0.82, 1.0, n(vec2(vW.x * 5.0 + uT * 0.4, vW.z * 14.0)) * r + 0.12 * h(floor(vec2(vW.x * 9.0, vW.z * 30.0 + uT * 2.0))));
+        float r = n(vec2(vW.x * 0.9 + uT * 0.12, vW.z * 3.2 + uT * 0.9)) * 0.5 + n(vec2(vW.x * 2.6 + uT * 0.55, vW.z * 8.0 - uT * 1.3)) * 0.5;
+        // long swells rolling toward the camera
+        float swell = 0.5 + 0.5 * sin(vW.z * 1.3 - uT * 1.5 + sin(vW.x * 0.35 + uT * 0.4) * 2.2);
+        float glint = smoothstep(0.7, 1.0, n(vec2(vW.x * 5.0 + uT * 0.9, vW.z * 14.0 - uT * 1.6)) * (r + 0.35 * swell) + 0.16 * h(floor(vec2(vW.x * 9.0, vW.z * 30.0 + uT * 3.5))));
         float d = length(vW.xz - vec2(0.0, -22.0));
-        vec3 col = vec3(0.02, 0.03, 0.09) + vec3(1.0, 0.7, 0.4) * glint * 0.45 * exp(-d * 0.03);
-        float a = 0.52 + r * 0.14 + glint * 0.2;
+        vec3 col = vec3(0.02, 0.03, 0.09) + vec3(0.5, 0.55, 1.0) * swell * 0.06 + vec3(1.0, 0.7, 0.4) * glint * 0.7 * exp(-d * 0.03);
+        float a = 0.5 + r * 0.16 + swell * 0.1 + glint * 0.25;
         gl_FragColor = vec4(col, min(a, 0.85));
       }`,
   }), [])

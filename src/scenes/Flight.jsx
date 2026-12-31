@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import mapUrl from '../assets/london-map.jpg'
 
-const SECONDS = 15
+const SECONDS = 26
 const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)))
 const HOURS = 9
 const KM = 8200
-const ROUTE = 'M25.5 39C62 41 104 47 170 60'
+const ROUTE = 'M25.5 39C60 41 98 46 142 56'   // ends exactly on the Chennai marker
+const END = [142, 56]
 const ASPECT = 1.6   // the map image is 1.6 : 1 (viewBox 160 x 100)
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -18,7 +19,7 @@ function useCover() {
   const W = Math.max(s.w, s.h * ASPECT * 1.02), H = W / ASPECT
   const x = (focus) => clamp(s.w / 2 - focus * W, s.w - W, 0)
   const y = clamp(s.h * 0.46 - 0.5 * H, s.h - H, 0)
-  return { W, H, x0: x(0.255), x1: x(0.8), y }
+  return { W, H, x0: x(0.255), x1: x(0.84), y }
 }
 
 export default function Flight({ onLand }) {
@@ -48,12 +49,13 @@ export default function Flight({ onLand }) {
             <defs><filter id="rglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" /></filter></defs>
             <path d={ROUTE} className="fl-route-glow" filter="url(#rglow)" /><path d={ROUTE} className="fl-route" />
             <circle cx="25.5" cy="39" r="1.4" className="fl-pin" /><circle cx="25.5" cy="39" r="1.4" className="fl-ping" />
+            <circle cx={END[0]} cy={END[1]} r="1.4" className="fl-pin" /><circle cx={END[0]} cy={END[1]} r="1.4" className="fl-ping" style={{ animationDelay: '.6s' }} />
             <g className="fl-plane"><animateMotion dur={`${SECONDS - 2}s`} begin="1.2s" fill="freeze" rotate="auto" path={ROUTE} keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0.05 0.4 1" />
               <circle r="1.8" fill="#ffb86a" opacity=".35" filter="url(#rglow)" />
               <path transform="scale(.62)" d="M3 0L-1.4 -1.1L-2.2 -3.6L-3 -3.6L-2.6 -1.2L-5 -0.6L-5.2 -1.6L-6 -1.6L-5.6 0L-6 1.6L-5.2 1.6L-5 0.6L-2.6 1.2L-3 3.6L-2.2 3.6L-1.4 1.1Z" fill="#fff6dc" /></g>
           </svg>
           <span className="fl-lbl london">London</span>
-          <span className="fl-lbl chennai">to Chennai ›</span>
+          <span className="fl-lbl chennai">Chennai</span>
         </motion.div>
         <div className="fl-vig" />
       </div>

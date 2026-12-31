@@ -5,7 +5,7 @@ import { ToneMappingMode } from 'postprocessing'
 import { COARSE } from '../characters/SafeCanvas'
 import { GradeEffect } from './grade'
 import LondonRain from './LondonRain'
-import AirportNight from './AirportNight'
+import AirportNight from './AirportClassic'
 import RooftopNight from './RooftopNight'
 import EyeNight from './EyeNight'
 

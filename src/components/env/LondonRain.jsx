@@ -89,10 +89,17 @@ export function CityMesh({ items, brick = 0 }) {
         void main(){
           float side = step(0.5, abs(vN.x));
           vec2 uv = vec2(mix(vW.x, vW.z, side), vW.y);
-          vec2 cell = floor(uv * vec2(2.0, 1.5));
-          vec2 f = fract(uv * vec2(2.0, 1.5));
+          vec2 sc = uv * vec2(2.0, 1.5);
+          vec2 cell = floor(sc);
+          vec2 f = fract(sc);
+          // filtered window edges: the panes stay smooth as the camera drifts and melt into an even glow when they get too small to resolve (this is what made the skyline shimmer)
+          vec2 w = fwidth(sc) * 0.8 + 1e-4;
           float on = step(0.6, h(cell + vId * 3.7));
-          float win = on * step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75) * step(0.5, abs(vN.x) + abs(vN.z)) * step(vN.y, 0.5);
+          float px = smoothstep(0.2 - w.x, 0.2 + w.x, f.x) * (1.0 - smoothstep(0.8 - w.x, 0.8 + w.x, f.x));
+          float py = smoothstep(0.25 - w.y, 0.25 + w.y, f.y) * (1.0 - smoothstep(0.75 - w.y, 0.75 + w.y, f.y));
+          float res = 1.0 - smoothstep(0.3, 0.6, max(w.x, w.y));
+          float facade = step(0.5, abs(vN.x) + abs(vN.z)) * step(vN.y, 0.5);
+          float win = on * mix(0.3, px * py, res) * facade;
           float warm = h(cell + 11.3);
           vec3 lit = mix(vec3(1.7, 1.05, 0.4), vec3(0.8, 1.2, 1.9), step(0.8, warm));
           float dist = length(vW.xz - vec2(0.0, 6.0));
@@ -286,9 +293,9 @@ export default function LondonRain() {
   const group = useRef()
   useFrame(({ camera, clock }) => {
     const t = clock.elapsedTime
-    camera.position.x = Math.sin(t * 0.13) * 0.3
+    camera.position.x = 2.4 + Math.sin(t * 0.13) * 0.2   // seen from a little to his right, still looking at him in the middle
     camera.position.z = 7 - (0.5 + 0.5 * Math.sin(t * 0.07)) * 0.5
-    camera.rotation.y = Math.sin(t * 0.1) * 0.012
+    camera.rotation.y = 0.125 + Math.sin(t * 0.1) * 0.008
     camera.position.y = 1.2 + Math.sin(t * 0.21) * 0.03
   })
   return (

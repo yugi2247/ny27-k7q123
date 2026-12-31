@@ -185,3 +185,11 @@ The journey is written as "how I'd get to you": it never claims you are really f
 - Page 2: the taxi's scanned flat rim discs are replaced by built alloy wheels (spokes, lip, hub, brake disc) on the original tyres.
 - Page 3: full-screen night map with the glowing route and plane.
 - Page 4 (Chennai): the airport kit is re-lit: window glazing is lit, the tower has a sweeping beacon, vehicles have head/tail lamps and strobes, stairs/tunnel/hangar have LED strips and light pools, aircraft have nose lights and window strips. The kit's models are still the stylised low-poly originals; only their lighting changed.
+
+## v86 notes
+- Page 1: only the 32 capsules light the Eye; livelier water; balloons sail across the sky and climb.
+- Page 2: city windows are anti-aliased (this was the flicker); camera moved to his right; he gets wet in the rain (darker, glossy, water beads).
+- Page 3: slower flight (26 s) that ends exactly on the Chennai marker.
+- Page 4: the earlier hand-built airport is back (`AirportClassic.jsx`) with stars; the low-poly pack airport (`AirportNight.jsx`) is kept in the repo but unused.
+- Trolley: the telescopic handle is always drawn, so his hand visibly holds it.
+- Song starts with the first touch anywhere on page 1. Page backgrounds are all night colours, so no orange flash between pages.

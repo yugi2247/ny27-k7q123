@@ -81,10 +81,11 @@ function Suitcase({ box, rod, wheels }) {
           <mesh position={[0, 0.025, 0]}><boxGeometry args={[0.036, 0.012, 0.012]} /><meshStandardMaterial color="#cbd5e1" /></mesh>
         </group>
       ))}
+      </group>
+      {/* the telescopic handle is always drawn (also over the scanned case, whose own handle is folded away), so the hand visibly holds it */}
       <group ref={rod}>
         {[-0.07, 0.07].map((x) => <mesh key={x} position={[x, 0.5, 0]}><boxGeometry args={[0.014, 1, 0.014]} /><meshStandardMaterial color="#aab2c0" metalness={0.8} roughness={0.3} /></mesh>)}
         <mesh position={[0, 1, 0]}><boxGeometry args={[0.2, 0.028, 0.035]} /><meshStandardMaterial {...dark} /></mesh>
-      </group>
       </group>
     </group>
   )
@@ -204,11 +205,20 @@ function dress(scene, bones) {
   }
 }
 
-function Avatar({ pose, walking, look, tilt, envelope, suitcase, ring, ringOpen }) {
+function Avatar({ pose, walking, look, tilt, envelope, suitcase, ring, ringOpen, wet = false }) {
   const { scene } = useLoader(AvatarLoader, modelUrl)
   shrinkTextures(scene)
   const bones = useMemo(() => { const b = collectBones(scene); dress(scene, b); return b }, [scene])
   const rig = useMemo(() => createRig(scene, bones), [scene, bones])
+  // rain: everything he wears slowly darkens and turns glossy, and beads of water sit on his hair and shoulders and trickle down
+  const wetMats = useMemo(() => {
+    const list = new Map()
+    scene.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.isMeshStandardMaterial && !list.has(m)) list.set(m, { c: m.color.clone(), r: m.roughness, e: m.envMapIntensity ?? 1, skin: /skin|body|head|face/i.test(m.name || '') }) }) })
+    for (const m of [suede, rib]) list.set(m, { c: m.color.clone(), r: m.roughness, e: m.envMapIntensity ?? 1, skin: false })
+    return list
+  }, [scene])
+  const beads = useRef(null)
+  const beadSeed = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ a: ['Head', 'Head', 'LeftShoulder', 'RightShoulder', 'Spine2', 'Neck'][i % 6], x: (Math.sin(i * 12.9) * 0.5), y: (Math.cos(i * 7.7) * 0.5), z: (Math.sin(i * 3.3 + 1) * 0.5), ph: (i * 0.37) % 1, sp: 0.35 + (i % 5) * 0.08 })), [])
   const group = useRef(null)
   const letter = useRef(null)
   const ringRef = useRef(null)
@@ -342,13 +352,34 @@ function Avatar({ pose, walking, look, tilt, envelope, suitcase, ring, ringOpen 
       rod.current.position.y = 0.72
       rod.current.children[2].scale.y = 1 / rod.current.scale.y
     }
+    // wetness: builds up over ~15 s of rain, dries again once he is indoors
+    s.wet = MathUtils.damp(s.wet ?? 0, wet ? 1 : 0, wet ? 0.18 : 0.5, dt)
+    if (Math.abs((s.wetApplied ?? -1) - s.wet) > 0.004) {
+      s.wetApplied = s.wet
+      wetMats.forEach((o, m) => { const k = o.skin ? 0.1 : 0.34; m.color.copy(o.c).multiplyScalar(1 - k * s.wet); m.roughness = MathUtils.lerp(o.r, o.skin ? 0.38 : 0.3, 0.75 * s.wet); m.envMapIntensity = o.e * (1 + 0.9 * s.wet) })
+    }
+    if (beads.current) {
+      beads.current.visible = s.wet > 0.15
+      if (beads.current.visible) {
+        const t = performance.now() / 1000, a = new Vector3()
+        beads.current.children.forEach((b, i) => {
+          const d = beadSeed[i], bone = bones[d.a]
+          if (!bone) return
+          bone.getWorldPosition(a); group.current.worldToLocal(a)
+          const u = (t * d.sp + d.ph) % 1, drip = d.a === 'Head' || d.a === 'Neck' ? u * u * 0.16 : u * u * 0.07
+          b.position.set(a.x + d.x * (d.a === 'Head' ? 0.15 : 0.12), a.y + (d.a === 'Head' ? 0.05 : 0.04) + d.y * 0.1 - drip, a.z + d.z * 0.14 + 0.05)
+          b.scale.setScalar(0.004 + 0.004 * (1 - u) * s.wet)
+        })
+      }
+    }
     s.lid = MathUtils.damp(s.lid, ringOpen ? 1 : 0, 4, dt)
     lid.current.rotation.x = -s.lid * 1.9
   })
 
   return (
     <>
-      <group ref={group}><primitive object={scene} />{suitcase && <Suitcase box={box} rod={rod} wheels={wheels} />}</group>
+      <group ref={group}><primitive object={scene} />
+        <group ref={beads} visible={false}>{beadSeed.map((_, i) => <mesh key={i}><sphereGeometry args={[1, 8, 6]} /><meshStandardMaterial color="#d8ecff" roughness={0.04} metalness={0.1} transparent opacity={0.8} emissive="#3a5a8a" emissiveIntensity={0.5} /></mesh>)}</group>{suitcase && <Suitcase box={box} rod={rod} wheels={wheels} />}</group>
       <group ref={shades}><Blob size={1.05} />
       {suitcase && <Blob blobRef={caseShadow} size={0.75} opacity={0.75} />}</group>
       <group ref={ringRef} visible={false}><RingBox lid={lid} /></group>
