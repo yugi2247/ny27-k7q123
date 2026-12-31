@@ -64,6 +64,11 @@ function WheelLights() {
     for (let k = 0; k < 16; k++) for (let j = 1; j < 6; j++) { const a = (k / 16) * Math.PI * 2, r = (j / 6) * WHEEL_R; out.push({ p: [0.2, Math.cos(a) * r, Math.sin(a) * r], a, spoke: 1 }) }
     return out
   }, [])
+  const spokes = useMemo(() => {
+    const v = []
+    for (const dx of [0.2, -0.2]) for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2; v.push(0.2, 0, 0, dx, Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R) }
+    const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(v, 3)); return { attributes: g.attributes }
+  }, [])
   useEffect(() => {
     const o = new Object3D()
     pts.forEach((b, i) => { o.position.set(...b.p); o.scale.setScalar(b.spoke ? 0.6 : 1); o.updateMatrix(); ring.current.setMatrixAt(i, o.matrix) })
@@ -86,6 +91,10 @@ function WheelLights() {
       <instancedMesh ref={ring} args={[undefined, undefined, pts.length]} frustumCulled={false}>
         <sphereGeometry args={[0.016, 8, 6]} /><meshBasicMaterial toneMapped={false} />
       </instancedMesh>
+      {/* the cable spokes, thin and softly lit so the wheel reads as one structure */}
+      <lineSegments frustumCulled={false}>
+        <bufferGeometry attach="geometry" {...spokes} /><lineBasicMaterial color={new Color('#ffd9a0').multiplyScalar(0.55)} toneMapped={false} transparent opacity={0.7} />
+      </lineSegments>
       <mesh ref={hub} position={[0.2, 0, 0]}><sphereGeometry args={[0.05, 12, 8]} /><meshBasicMaterial color={new Color('#ffd9a0').multiplyScalar(3)} toneMapped={false} /></mesh>
     </group>
   )
@@ -185,7 +194,7 @@ function Rig() {
   useFrame(({ camera, clock, size }) => {
     const t = clock.elapsedTime, aspect = size.width / size.height
     const wy = WHEEL_Y()
-    const dist = Math.max((2 * S * WHEEL_R) / (0.828 * 0.62), (2 * S * WHEEL_R) / (0.828 * aspect * 0.86)) * 1.32 * (1.04 - 0.07 * (0.5 + 0.5 * Math.sin(t * 0.09)))   // slow push-in and out
+    const dist = Math.max((2 * S * WHEEL_R) / (0.828 * 0.62), (2 * S * WHEEL_R) / (0.828 * aspect * 0.86)) * (aspect < 0.8 ? 1.6 : 1.32) * (1.04 - 0.07 * (0.5 + 0.5 * Math.sin(t * 0.09)))   // slow push-in and out
     const drift = Math.sin(t * 0.11)
     camera.position.set(drift * 1.6, 1.7 + Math.sin(t * 0.17) * 0.12, EYE_FOCUS.z + dist)
     const lift = aspect < 0.8 ? 0.17 : 0.06                           // on a phone the wheel rides high, above the title

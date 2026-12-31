@@ -288,7 +288,7 @@ function prepare(root, length, kind) {
         if (n === 'clearglass') { m.transparent = false; m.opacity = 1; m.color = new Color('#fff6e0'); lamp('#fff2d0', 2.6) }
         else if (n === 'redglass') { m.transparent = false; m.opacity = 1; m.color = new Color('#b00'); lamp('#ff1a1a', 2.6) }
         else if (n === 'orangeglass') { m.transparent = false; m.opacity = 1; lamp('#ff8a1a', 1.2) }
-        else if (n === 'windowglass') { pane(0.55); m.emissive = new Color('#ffb060'); m.emissiveIntensity = 0.5 }
+        else if (n === 'windowglass') { pane(0.7); m.emissive = new Color('#ffb060'); m.emissiveIntensity = 0.16 }
         else if (n === 'material__4') lamp('#ffc21a', 2.2)
         else if (n === 'carpaint') { m.color = new Color('#16181f'); m.roughness = 0.28; m.metalness = 0.45; m.envMapIntensity = 2.4 }
       } else if (kind === 'mini') {
@@ -296,7 +296,7 @@ function prepare(root, length, kind) {
         if (n === 'glass_front_lights') { m.transparent = false; m.opacity = 1; m.color = new Color('#fff6e0'); lamp('#fff2d0', 2.8) }
         else if (n === 'glass_backlights') { m.transparent = false; m.opacity = 1; lamp('#ff1a1a', 3) }
         else if (n === 'back_lights_emissive_color_01') lamp('#ff1a1a', 3.5)
-        else if (n === 'glass_windows') { pane(0.5); m.emissive = new Color('#ffb060'); m.emissiveIntensity = 0.45 }
+        else if (n === 'glass_windows') { pane(0.62); m.emissive = new Color('#ffb060'); m.emissiveIntensity = 0.15 }
         else if (n === 'kuzov_main_color') { m.roughness = 0.2; m.metalness = 0.25; m.emissive = new Color('#3a0e00'); m.emissiveIntensity = 0.5 }
       } else {
         if (n.includes('glass') && !n.includes('head')) {
@@ -307,7 +307,16 @@ function prepare(root, length, kind) {
         if (n.includes('tail')) lamp('#ff1a1a', 4)
         if (kind === 'bus' && /^palettematerial00[24]$/.test(n)) { m.map = null; m.color = new Color('#e01a30'); m.metalness = 0.15; m.roughness = 0.35; m.emissive = new Color('#4a0610'); m.emissiveIntensity = 0.7 } // London red
       }
+      // different materials, different physics: rubber is matte, chrome is a mirror, paint has a clear lacquer over it
+      if (/tire|tyre|rubber/.test(n)) { m.color = new Color('#16171b'); m.roughness = 0.92; m.metalness = 0 }
+      if (/chrome/.test(n)) { m.metalness = 1; m.roughness = 0.14 }
+      if (/brakedisk/.test(n)) { m.metalness = 0.9; m.roughness = 0.45 }
       if (m.isMeshStandardMaterial) m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.3)
+      if (/^carpaint$|^kuzov_main_color$/.test(n)) {
+        const p = new MeshPhysicalMaterial(); p.copy(m)
+        p.clearcoat = 1; p.clearcoatRoughness = 0.05; p.envMapIntensity = 2.2
+        return p
+      }
       return m
     })
     if (o.material.length === 1) o.material = o.material[0]
