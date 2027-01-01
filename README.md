@@ -193,3 +193,13 @@ The journey is written as "how I'd get to you": it never claims you are really f
 - Page 4: the earlier hand-built airport is back (`AirportClassic.jsx`) with stars; the low-poly pack airport (`AirportNight.jsx`) is kept in the repo but unused.
 - Trolley: the telescopic handle is always drawn, so his hand visibly holds it.
 - Song starts with the first touch anywhere on page 1. Page backgrounds are all night colours, so no orange flash between pages.
+
+## v87 notes
+- Black flashes on page 2: fixed shader maths that could produce invalid (NaN) pixels on some graphics chips (`pow` of a tiny negative number in the lamp-shaft and pavement shaders), which the bloom effect spread into full-screen black. Laptops with integrated graphics now also get the lighter rendering settings, and a lost graphics context is allowed to recover.
+- Trolley: only the case's own handle is shown (the drawn stand-in handle is for the loading fallback only); the case is sized so its handle top meets his hand.
+- Balloons drift about 3x slower.
+- Page 4: more aircraft facing both ways.
+- Story narration on every page now uses Playfair Display italic (`--story` in `global.css`).
+
+## v88 notes
+- Poetic rewrite of the captions and the proposal lines (`src/scenes/*.jsx`, `PROPOSAL` in `src/content/story.js`). The letter and the credits are unchanged.

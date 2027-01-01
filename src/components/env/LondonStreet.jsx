@@ -50,7 +50,7 @@ export function Streetlights() {
   const coneMat = useMemo(() => ({
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float rim = pow(abs(dot(normalize(vN), vV)), 1.5); float a = pow(1.0 - vUv.y, 1.8) * rim * 0.32; gl_FragColor = vec4(vec3(1.0, .7, .36) * a, a); }',
+    fragmentShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float rim = pow(abs(dot(normalize(vN), vV)), 1.5); float a = pow(max(1.0 - vUv.y, 0.0), 1.8) * rim * 0.32; gl_FragColor = vec4(vec3(1.0, .7, .36) * a, a); }',
   }), [])
 
   return (
@@ -89,7 +89,7 @@ export function Pavements() {
         float seam = 1.0 - smoothstep(0.0, 0.03, min(0.5 - g.x, 0.5 - g.y));
         vec3 col = vec3(0.055, 0.06, 0.13) + seam * vec3(0.018, 0.02, 0.04);
         // warm light from the lamp pools, repeating along the street
-        float pool = exp(-pow((fract(vW.x / 6.4 + 0.5) - 0.5) * 6.4, 2.0) * 0.18);
+        float pool = exp(-(((fract(vW.x / 6.4 + 0.5) - 0.5) * 6.4) * ((fract(vW.x / 6.4 + 0.5) - 0.5) * 6.4)) * 0.18);
         col += vec3(0.16, 0.09, 0.035) * pool * 0.7;
         gl_FragColor = vec4(col, 1.0);
       }`,

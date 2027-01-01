@@ -210,6 +210,10 @@ export default function AirportClassic() {
       {[-42, -14, 14, 42].map((x) => <Floodlight key={x} x={x} z={-36} />)}
       <Aircraft x={-12} z={-27} len={24} />
       <Aircraft x={0} z={-70} len={20} move={2.2} taxiFrom={10} flip />
+      {/* more of the same aircraft in the distance, facing both ways, so the apron is busy */}
+      <Aircraft x={29} z={-37} len={19} flip />
+      <Aircraft x={0} z={-46} len={16} move={-1.7} taxiFrom={40} />
+      <Aircraft x={0} z={-54} len={15} move={1.3} taxiFrom={100} flip />
       <Approach />
       <EdgeLights />
     </group>

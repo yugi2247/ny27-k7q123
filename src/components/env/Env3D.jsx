@@ -1,5 +1,5 @@
 import { Component, Suspense, useEffect, useMemo, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { EffectComposer, Bloom, Vignette, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { COARSE } from '../characters/SafeCanvas'
@@ -18,6 +18,12 @@ class Guard extends Component {
 }
 
 // mounts only once everything in its Suspense has loaded, so the canvas can stay invisible (the plain night gradient shows) until then
+// a lost graphics context must be allowed to come back (otherwise the picture stays black)
+function ContextGuard() {
+  const gl = useThree((s) => s.gl)
+  useEffect(() => { const c = gl.domElement, f = (ev) => ev.preventDefault(); c.addEventListener('webglcontextlost', f); return () => c.removeEventListener('webglcontextlost', f) }, [gl])
+  return null
+}
 function Ready({ onReady }) { useEffect(() => { const t = setTimeout(onReady, 60); return () => clearTimeout(t) }, [onReady]); return null }
 
 export const WEBGL2 = (() => {
@@ -35,6 +41,7 @@ export default function Env3D({ scene = 'london' }) {
         camera={{ fov: 45, position: [0, 1.2, 7], rotation: [0.1, 0, 0], near: 0.1, far: 200 }}
         gl={{ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true }}
       >
+        <ContextGuard />
         <Guard><Suspense fallback={null}>
           {scene === 'london' && <LondonRain />}
           {scene === 'airport' && <AirportNight />}

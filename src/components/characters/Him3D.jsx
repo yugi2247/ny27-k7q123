@@ -82,8 +82,8 @@ function Suitcase({ box, rod, wheels }) {
         </group>
       ))}
       </group>
-      {/* the telescopic handle is always drawn (also over the scanned case, whose own handle is folded away), so the hand visibly holds it */}
-      <group ref={rod}>
+      {/* the drawn handle is only the stand-in until the real case (with its own handle) has loaded */}
+      <group ref={rod} visible={!ready}>
         {[-0.07, 0.07].map((x) => <mesh key={x} position={[x, 0.5, 0]}><boxGeometry args={[0.014, 1, 0.014]} /><meshStandardMaterial color="#aab2c0" metalness={0.8} roughness={0.3} /></mesh>)}
         <mesh position={[0, 1, 0]}><boxGeometry args={[0.2, 0.028, 0.035]} /><meshStandardMaterial {...dark} /></mesh>
       </group>
@@ -344,6 +344,7 @@ function Avatar({ pose, walking, look, tilt, envelope, suitcase, ring, ringOpen,
       const dx = hpos.current.x - bpos.current.x, dy = Math.max(hpos.current.y, 0.3), dz = hpos.current.z - bpos.current.z
       const len = Math.hypot(dx, dy, dz)
       box.current.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(dx / len, dy / len, dz / len))
+      box.current.scale.setScalar(walking && !down ? MathUtils.clamp(len / 0.98, 0.9, 1.12) : 1)   // the case's own handle top lands in his hand
       if (walking && !down) {
         wheels.current.forEach((wh) => { if (wh) wh.rotation.x -= dt * 9 })
         box.current.rotateZ(Math.sin(performance.now() / 95) * 0.012)

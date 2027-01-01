@@ -137,7 +137,7 @@ function Lamp({ x, z }) {
   const shaft = useMemo(() => ({
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float rim = pow(abs(dot(normalize(vN), vV)), 1.6); float a = pow(1.0 - vUv.y, 1.7) * rim * 0.55; gl_FragColor = vec4(vec3(1.0, .72, .38) * a, a); }',
+    fragmentShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float rim = pow(abs(dot(normalize(vN), vV)), 1.6); float a = pow(max(1.0 - vUv.y, 0.0), 1.7) * rim * 0.55; gl_FragColor = vec4(vec3(1.0, .72, .38) * a, a); }',
   }), [])
   return (
     <group position={[x, 0, z]}>

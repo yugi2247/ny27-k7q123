@@ -51,7 +51,7 @@ export function Beam({ x, y, z, len = 6, wid = 3 }) {
   const mat = useMemo(() => ({
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; void main(){ float a = pow(1.0 - vUv.x, 1.6) * (1.0 - abs(vUv.y - .5) * 2.0); a = max(a, 0.0); gl_FragColor = vec4(vec3(1.0, .92, .72) * a * .5, a * .5); }',
+    fragmentShader: 'varying vec2 vUv; void main(){ float a = pow(max(1.0 - vUv.x, 0.0), 1.6) * (1.0 - abs(vUv.y - .5) * 2.0); a = max(a, 0.0); gl_FragColor = vec4(vec3(1.0, .92, .72) * a * .5, a * .5); }',
   }), [])
   // a beam of light lying on the wet road in front of the lamp
   return (

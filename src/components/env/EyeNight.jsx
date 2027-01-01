@@ -112,7 +112,7 @@ function Balloon({ b, i }) {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + i * 7
     // each balloon sails across the sky and slowly climbs; it fades in at one edge and out at the other, then comes round again
-    const dir = i % 2 ? -1 : 1, u = (((t * b.sp * 0.8 + b.h) % 1) + 1) % 1
+    const dir = i % 2 ? -1 : 1, u = (((t * b.sp * 0.28 + b.h) % 1) + 1) % 1
     const edge = Math.min(1, Math.min(u, 1 - u) / 0.08)
     g.current.position.set(dir * (-18 + u * 36) + Math.sin(t * 0.5) * 0.5, b.y - 2.5 + u * 5 + Math.sin(t * 0.9 + i) * 0.35, b.z)
     g.current.rotation.y = t * 0.12; g.current.rotation.z = Math.sin(t * 0.6) * 0.06 + dir * -0.03

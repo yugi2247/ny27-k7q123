@@ -65,7 +65,7 @@ export default function Flight({ onLand }) {
         <span><b>{p >= 1 ? '0' : fmt(890 * ramp(p, 0.04, 0.3))}</b> km/h</span>
         <span><b>{fmt(KM * (1 - progress.current))}</b> km to go</span>
       </p>
-      <p className="eta">{p < 1 ? `${left} hours to go...` : 'Chennai, here I come.'}</p>
+      <p className="eta">{p < 1 ? `${left} hours of sky between us...` : 'Chennai, I am coming to you.'}</p>
       <div className="land">
         {p >= 1 && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
